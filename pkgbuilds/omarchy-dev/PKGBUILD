@@ -24,12 +24,14 @@ depends=(
   'omarchy-keyring'
   'omarchy-settings-dev'
 
-  # Wayland / Hyprland core
-  'hyprland'
+  # Wayland / Niri core
+  'niri'
+  'xwayland-satellite'
   'quickshell'
   'uwsm'
   'sddm'
-  'xdg-desktop-portal-hyprland'
+  'xdg-desktop-portal-gnome'
+  'wlsunset'
 
   # Audio / auth / portal essentials
   'wireplumber'
@@ -125,13 +127,11 @@ package() {
 
   install -d "$pkgdir/usr/share/collie"
 
-  # Guard direct pacman upgrades from bypassing the Omarchy update pipeline,
-  # and pause Hyprland live config reloads while settings files are replaced.
+  # Guard direct pacman upgrades from bypassing the Omarchy update pipeline.
   # Ship hooks with their Exec targets so package skew cannot leave a broken
-  # hook pointing at a missing binary.
+  # hook pointing at a missing binary. Niri keeps its last valid config on a
+  # failed reload, so it needs no pause/resume pair.
   install -Dm644 default/libalpm/hooks/00-collie-update-guard.hook "$pkgdir/usr/share/libalpm/hooks/00-collie-update-guard.hook"
-  install -Dm644 default/libalpm/hooks/10-collie-hyprland-reload-pause.hook "$pkgdir/usr/share/libalpm/hooks/10-collie-hyprland-reload-pause.hook"
-  install -Dm644 default/libalpm/hooks/90-collie-hyprland-reload-resume.hook "$pkgdir/usr/share/libalpm/hooks/90-collie-hyprland-reload-resume.hook"
   # Sources with per-person blocked apps re-deny them after every transaction,
   # since an upgrade replaces a program and its ACL with it.
   if [[ -f default/libalpm/hooks/95-collie-blocked-apps.hook ]]; then

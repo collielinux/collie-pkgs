@@ -33,10 +33,12 @@ default/limine/limine.conf
 default/snapper/root
 default/sddm/collie/Main.qml
 default/sddm/hyprland.lua
+default/sddm/niri.kdl
 default/wayland-sessions/collie.desktop
 default/plymouth/collie.plymouth
 default/fonts/collie/collie.ttf
 default/hypr/toggles/flags.lua
+default/niri/toggles/flags.kdl
 default/nautilus-python/extensions/transcode.py
 default/tensaku/state.toml
 default/libalpm/hooks/05-collie-passwordless-revoke.hook

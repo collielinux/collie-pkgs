@@ -439,7 +439,7 @@ EOF
   cp -a default/sddm/collie "$pkgdir/usr/share/sddm/themes/"
   find "$pkgdir/usr/share/sddm/themes/collie" -type d -exec chmod 0755 {} +
   find "$pkgdir/usr/share/sddm/themes/collie" -type f -exec chmod 0644 {} +
-  install -Dm644 default/sddm/hyprland.lua "$pkgdir/usr/share/sddm/hyprland.lua"
+  install -Dm644 default/sddm/niri.kdl "$pkgdir/usr/share/sddm/niri.kdl"
   install -Dm644 default/wayland-sessions/collie.desktop \
     "$pkgdir/usr/local/share/wayland-sessions/collie.desktop"
 
@@ -512,8 +512,8 @@ EOF
   # Other static per-user defaults seeded via /etc/skel for new users.
   # collie-finalize-user no longer copies these into $HOME; existing users
   # resync via collie-reinstall-configs.
-  install -Dm644 default/hypr/toggles/flags.lua \
-    "$pkgdir/etc/skel/.local/state/collie/toggles/hypr/flags.lua"
+  install -Dm644 default/niri/toggles/flags.kdl \
+    "$pkgdir/etc/skel/.local/state/collie/toggles/wm/flags.kdl"
   install -Dm644 default/nautilus-python/extensions/transcode.py \
     "$pkgdir/etc/skel/.local/share/nautilus-python/extensions/transcode.py"
   # Tensaku asks for an annotation size on first run unless its persisted

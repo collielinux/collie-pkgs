@@ -32,6 +32,7 @@ files=(
   default/fonts/collie/collie.ttf
   default/libalpm/hooks/05-collie-passwordless-revoke.hook
   default/hypr/toggles/flags.lua
+  default/niri/toggles/flags.kdl
   default/libalpm/hooks/00-collie-platform-guard.hook
   default/libalpm/scripts/collie-platform-guard
   default/limine/default.conf
@@ -39,6 +40,7 @@ files=(
   default/nautilus-python/extensions/transcode.py
   default/plymouth/collie.plymouth
   default/sddm/hyprland.lua
+  default/sddm/niri.kdl
   default/sddm/collie/Main.qml
   default/snapper/root
   default/systemd/system-sleep/unmount-fuse
