@@ -79,7 +79,7 @@ Edit `/etc/omarchy-controller.env` on the box. The next tick reads it.
 | `REGIONS` | empty | Regions to try first; empty means any |
 | `MAX_AGE_MINUTES` | 200 | Delete a droplet older than this |
 | `MAX_BOOT_MINUTES` | 10 | Delete a droplet still provisioning after this |
-| `DO_SSH_KEYS` | Ryan, DHH and Emir's account key IDs | Attached to every builder. Without one, DigitalOcean emails a root password per builder |
+| `DO_SSH_KEYS` | The operators' account key IDs | Attached to every builder. Without one, DigitalOcean emails a root password per builder |
 
 ### Change the controller
 
@@ -138,7 +138,7 @@ The controller reaps on its own. To do it manually, delete droplets tagged
 
 ```bash
 DIGITALOCEAN_TOKEN=<account that pays for builders> GITHUB_TOKEN=<fine-grained PAT> \
-  REPO=collielinux/collie-pkgs ci/controller-box/create.sh
+  ADMIN_GITHUB_USERS=<who gets root> REPO=collielinux/collie-pkgs ci/controller-box/create.sh
 ```
 
 - The GitHub PAT is fine-grained and scoped to this repository: Actions read
@@ -148,5 +148,5 @@ DIGITALOCEAN_TOKEN=<account that pays for builders> GITHUB_TOKEN=<fine-grained P
   account that pays. It needs ssh_key:read to attach `DO_SSH_KEYS`; without
   it every create is refused with 403.
 - `ADMIN_GITHUB_USERS` names whose GitHub SSH keys get root on the box and
-  the builders. Set it; the default is a fixed list in `create.sh`.
+  the builders. There is no default; `create.sh` stops without it.
 - The script refuses to create a second controller.
