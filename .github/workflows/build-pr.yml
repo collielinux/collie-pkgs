@@ -1,8 +1,7 @@
 name: Build changed packages
 
 # Build every package directory a PR touches, one job per package per arch:
-# x86_64 on the self-hosted droplet pool, aarch64 natively on GitHub's arm64
-# runners. Artifacts are unsigned; publish.yml signs and publishes them on
+# natively on GitHub's x86_64 and arm64 runners. Artifacts are unsigned; publish.yml signs and publishes them on
 # merge.
 #
 # Tooling runs from the base branch; a PR supplies only pkgbuilds/. The
@@ -178,18 +177,13 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.count != '0'
-    # The droplets are x86, so aarch64 there runs under QEMU: omarchy-mac-boot
-    # took 2h47m of the 180 minutes, most of it in check().
-    # GitHub's arm64 runners (4 vCPU, 16 GB; ~100 GB disk free in our pilots)
-    # build it natively in 11 minutes, and linux-aurora in 30 (72 under QEMU).
-    # An aarch64 kernel goes to Namespace's Apple-backed runner instead:
-    # linux-omarchy-n1x took 1h45m on the 4 vCPU, and takes 24 minutes there. bin/build-matrix names the runner for each
-    # entry (package_runner); a base branch whose build-matrix predates that
-    # gives none, and gets the runners named here.
+    # GitHub's own runners, native for each architecture, as package_runner
+    # names them. Chosen here rather than from the matrix, which the base
+    # branch's build-matrix makes and may name runners that do not exist.
     # The name GitHub made from the matrix before it carried the runner, so
     # the checks on a pull request keep the names they had.
     name: build (${{ matrix.package }}, ${{ matrix.arch }}, ${{ matrix.channels }}, ${{ matrix.publish_arches }})
-    runs-on: ${{ matrix.runner && fromJSON(matrix.runner) || (matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || fromJSON('["self-hosted","omarchy-builder"]')) }}
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 180
     strategy:
       fail-fast: false

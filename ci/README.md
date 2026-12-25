@@ -1,5 +1,8 @@
 # The x86_64 builder pool
 
+> **Not in use.** Collie builds on GitHub's own runners (`package_runner` in
+> `helpers/package-metadata.sh`). This describes the droplet pool Omarchy ran.
+
 x86_64 package builds run on DigitalOcean droplets that exist for one job
 each. aarch64 builds run on GitHub's `ubuntu-24.04-arm` runners, and aarch64
 kernels on Namespace's Apple-backed runners (`package_runner` in

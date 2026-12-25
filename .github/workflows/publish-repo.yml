@@ -36,7 +36,7 @@ jobs:
             runner: ubuntu-24.04
             image: ghcr.io/archlinux/archlinux:latest
           - arch: aarch64
-            runner: namespace-profile-collie-arm64
+            runner: ubuntu-24.04-arm
             # Pinned to the same digest the ISO builder uses: :latest's newer
             # pacman sandboxes via Landlock, which the Namespace ARM kernel
             # lacks. --disable-sandbox covers any residual drift.

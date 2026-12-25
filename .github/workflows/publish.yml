@@ -105,8 +105,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rebuild_count != '0'
     runs-on: ${{ fromJSON(matrix.runner) }}
-    # The droplets are x86, so aarch64 never builds there. omarchy-mac-boot
-    # under QEMU took 2h47m; native arm64 and x86 kernels fit easily.
+    # Room for a kernel on GitHub's four cores.
     timeout-minutes: 240
     permissions:
       contents: read
