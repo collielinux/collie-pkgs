@@ -5,7 +5,7 @@ The release train runs from `bin/omarchy-release` on a workstation, with
 and starts the two workflows that build and move packages:
 
 - **Build release candidate** (`.github/workflows/release-rc.yml`) builds the
-  `omarchy` and `omarchy-settings` pins on this repository's `rc` branch for
+  `collie-desktop` and `collie-settings` pins on this repository's `rc` branch for
   both architectures and publishes them to `rc`, then carries the same files
   to `edge` when they are newer than what edge serves.
 - **Promote channel** (`.github/workflows/promote.yml`) carries one channel
@@ -125,7 +125,7 @@ version or a newer one: a patch train's RC never takes edge back from a newer
 train's. When `ship` merges the final pins to
 `master`, edge already serves them and the merge's publish builds nothing.
 
-The `omarchy` and `omarchy-settings` packages are released as a pair, always
+The `collie-desktop` and `collie-settings` packages are released as a pair, always
 built from the same upstream commit of omacom/omarchy.
 
 **Use `bin/omarchy-release`** — it drives the whole train across all four repositories and
@@ -167,7 +167,7 @@ bin/omarchy-pkgs self-test               # Version normalization + ordering test
 ## Where releases land
 
 - **RCs build for the rc channel.** RC testers and RC ISO installs run the real
-  `omarchy` package against the package set stable users will actually get.
+  `collie-desktop` package against the package set stable users will actually get.
   Stable never sees an rc version; rc testers upgrade rc1 → rc2 → final
   naturally.
 - **Finals build into rc, then the whole channel promotes.** After testing,

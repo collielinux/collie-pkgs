@@ -6,8 +6,8 @@
 # line, the PRs they split into: [{"branch": ..., "packages": "a b"}, ...].
 #
 # One PR per package, so a package whose build fails holds back only itself.
-# Packages pinned from the same upstream branch (omarchy-dev and
-# omarchy-settings-dev) share a PR: sync-upstream moves them in lockstep, and
+# Packages pinned from the same upstream branch (collie-desktop-dev and
+# collie-settings-dev) share a PR: sync-upstream moves them in lockstep, and
 # merging one without the other would ship the pair from different commits.
 # Branch names come from sync-pr-branch.sh, so a scheduled run and a dispatch
 # naming the same packages update the same PR.

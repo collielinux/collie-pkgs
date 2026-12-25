@@ -15,6 +15,10 @@ on:
   push:
     branches: [master]
     paths:
+      - "pkgbuilds/collie-desktop/**"
+      - "pkgbuilds/collie-desktop-dev/**"
+      - "pkgbuilds/collie-settings/**"
+      - "pkgbuilds/collie-settings-dev/**"
       - "pkgbuilds/collie-keyring/**"
       - "pkgbuilds/collie-nvim/**"
       - "pkgbuilds/collie-screensaver/**"
@@ -65,16 +69,22 @@ jobs:
               printf "%s" "$COLLIE_GPG_PRIVATE_KEY" | GNUPGHOME=/repo/gnupg gpg --batch --import
 
               shopt -s nullglob
-              packages="collie-keyring collie-nvim collie-screensaver shear tally snip"
+              packages="collie-settings collie-desktop collie-settings-dev collie-desktop-dev collie-keyring collie-nvim collie-screensaver shear tally snip"
               for pkg in $packages; do
                 echo "=== Building $pkg ==="
                 cp -a "/src/pkgbuilds/$pkg" "/repo/pkgbuilds/$pkg"
                 chown -R builder:builder "/repo/pkgbuilds/$pkg"
                 # depends too: collie-nvim needs neovim at build time and it
                 # lives in depends, not makedepends. optdepends/checkdepends
-                # are excluded by the anchored alternation.
+                # are excluded by the anchored alternation. The desktop and
+                # settings recipes only copy files, and some of what they
+                # depend on is not in the repositories this container has.
+                deps="makedepends\|depends"
+                case "$pkg" in
+                  collie-desktop*|collie-settings*) deps="makedepends" ;;
+                esac
                 makedeps=$(su builder -c "cd /repo/pkgbuilds/$pkg && makepkg --printsrcinfo" 2>/dev/null \
-                  | sed -n "s/^[[:space:]]*\(makedepends\|depends\) = //p" | tr " " "\n" \
+                  | sed -n "s/^[[:space:]]*\($deps\) = //p" | tr " " "\n" \
                   | sed "s/[<>=].*//" | sort -u)
                 if [[ -n $makedeps ]]; then
                   # shellcheck disable=SC2086
@@ -88,8 +98,8 @@ jobs:
 
               # Fail loudly rather than publish a partial repo.
               built=(/repo/out/*.pkg.tar.zst /repo/out/*.pkg.tar.xz)
-              if (( ${#built[@]} != 6 )); then
-                echo "Expected 6 packages in /repo/out, found ${#built[@]}:" >&2
+              if (( ${#built[@]} != 10 )); then
+                echo "Expected 10 packages in /repo/out, found ${#built[@]}:" >&2
                 printf "  %s\n" "${built[@]}" >&2
                 exit 1
               fi

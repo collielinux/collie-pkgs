@@ -1,6 +1,6 @@
 name: Build release candidate
 
-# Builds the omarchy + omarchy-settings pair pinned on the rc branch,
+# Builds the collie-desktop + collie-settings pair pinned on the rc branch,
 # publishes it to the rc channel, then carries the same files into edge.
 # bin/omarchy-release starts it after cutting pins (`rc`, and `ship` for the
 # final), or run it from the Actions tab to re-publish the current pins.
@@ -16,8 +16,8 @@ name: Build release candidate
 # reaches an RC already pinned. OMARCHY_RC_PINS lets bin/build build the pinned
 # pair for rc (package_builds_for_mirror); nothing else sets it.
 #
-# Both halves build in one bin/build call per architecture: omarchy depends on
-# omarchy-settings=<pkgver>, and only a single run installs the fresh settings
+# Both halves build in one bin/build call per architecture: collie-desktop depends on
+# collie-settings=<pkgver>, and only a single run installs the fresh settings
 # package before building omarchy. A run whose pins rc already serves builds
 # and publishes nothing.
 
@@ -47,25 +47,25 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin rc
-          git checkout FETCH_HEAD -- pkgbuilds/omarchy pkgbuilds/omarchy-settings
-          pkgver=$(grep -m1 '^pkgver=' pkgbuilds/omarchy/PKGBUILD | cut -d= -f2)
+          git checkout FETCH_HEAD -- pkgbuilds/collie-desktop pkgbuilds/collie-settings
+          pkgver=$(grep -m1 '^pkgver=' pkgbuilds/collie-desktop/PKGBUILD | cut -d= -f2)
           echo "rc_commit=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
           echo "pkgver=$pkgver" >> "$GITHUB_OUTPUT"
-          echo "tooling: $(git rev-parse --short HEAD) (master)  pins: $(git rev-parse --short FETCH_HEAD) (rc), omarchy $pkgver"
-      - name: Build omarchy-settings and omarchy (${{ matrix.arch }})
+          echo "tooling: $(git rev-parse --short HEAD) (master)  pins: $(git rev-parse --short FETCH_HEAD) (rc), collie-desktop $pkgver"
+      - name: Build collie-settings and collie-desktop (${{ matrix.arch }})
         id: build
         env:
           CONTAINER_ENGINE: docker
           OMARCHY_RC_PINS: "1"
         run: |
           set -euo pipefail
-          plan=$(bin/build --dry-run --mirror rc --arch "${{ matrix.arch }}" --package omarchy-settings omarchy 2>&1 | grep -E '^==> Plan complete' || true)
+          plan=$(bin/build --dry-run --mirror rc --arch "${{ matrix.arch }}" --package collie-settings collie-desktop 2>&1 | grep -E '^==> Plan complete' || true)
           if [[ -n "$plan" && -z "$(sed -E 's/.*would build: *//' <<<"$plan" | tr -d '[:space:]')" ]]; then
-            echo "==> rc/${{ matrix.arch }} already serves omarchy ${{ steps.pins.outputs.pkgver }}, nothing to build"
+            echo "==> rc/${{ matrix.arch }} already serves collie-desktop ${{ steps.pins.outputs.pkgver }}, nothing to build"
             echo "built=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          bin/build --mirror rc --arch "${{ matrix.arch }}" --package omarchy-settings omarchy
+          bin/build --mirror rc --arch "${{ matrix.arch }}" --package collie-settings collie-desktop
           echo "built=true" >> "$GITHUB_OUTPUT"
       # The upload action rejects ':' in a path; the files ride inside
       # packages.tar (helpers/artifact-helpers.sh), as in build-pr.yml.
@@ -198,9 +198,9 @@ jobs:
                   \$0 == \"%FILENAME%\" { getline; file = \$0; next }
                   \$0 == \"%NAME%\"     { getline; name = \$0; next }
                   \$0 == \"%VERSION%\"  { getline; v = \$0; sub(/-[^-]*\$/, \"\", v)
-                                           if ((name == \"omarchy\" || name == \"omarchy-settings\") && v == want) print file }")
+                                           if ((name == \"collie-desktop\" || name == \"collie-settings\") && v == want) print file }")
                 if [[ $(wc -w <<<"$files") -ne 2 ]]; then
-                  echo "rc/$ARCH does not serve the omarchy $PKGVER pair (found: ${files:-nothing})"
+                  echo "rc/$ARCH does not serve the collie-desktop $PKGVER pair (found: ${files:-nothing})"
                   exit 1
                 fi
                 for f in $files; do rclone copy "$rc/$f" /carry --s3-no-head; done
@@ -243,7 +243,7 @@ jobs:
           cat release-record.json
           jq -r '
             "### Release candidate " + (if .result != "success" then "FAILED" elif (.slots | length) == 0 then "already published" else "published" end)
-              + ": omarchy `" + .pkgver + "` → `rc`" + (if any(.slots[]; .mirror == "edge") then " + `edge`" else "" end) + " on **" + .target + "**" + (if .target != "live" then " (proof prefix, not live)" else "" end),
+              + ": collie-desktop `" + .pkgver + "` → `rc`" + (if any(.slots[]; .mirror == "edge") then " + `edge`" else "" end) + " on **" + .target + "**" + (if .target != "live" then " (proof prefix, not live)" else "" end),
             "",
             "Run by @" + .actor + ", pins from rc " + .rc_commit[0:7] + ", tooling from " + .commit[0:7] + ".",
             "",

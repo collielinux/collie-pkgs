@@ -21,7 +21,7 @@ PR's packages do not see each other's fresh builds; they resolve from `edge`.
 Example: `steam` on aarch64 depends on `gtk2`, so `gtk2` is built first.
 
 Isolation also lets the release and dev Omarchy pairs build in the same run:
-Flea can install `omarchy` without preventing `omarchy-dev` from installing
+Flea can install `collie-desktop` without preventing `collie-desktop-dev` from installing
 its conflicting settings package in a different container.
 
 Pacman downloads are cached under `cache/pacman/<channel>/<arch>/` across

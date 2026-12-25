@@ -291,7 +291,7 @@ mirror_sync_hint() {
   fi
 }
 
-# Prints omarchy's published version in a channel; empty when absent, rc 2 when
+# Prints collie-desktop's published version in a channel; empty when absent, rc 2 when
 # the database cannot be read (callers must not mistake an outage for absence).
 published_version() {
   local channel="$1" arch="${2:-$OBSERVED_ARCH}" tmp descs
@@ -310,7 +310,7 @@ published_version() {
   rm -f "$tmp"
   awk '
     function emit() {
-      if (!found && name == "omarchy" && version != "") { print version; found = 1 }
+      if (!found && name == "collie-desktop" && version != "") { print version; found = 1 }
       name = ""; version = ""
     }
     $0 == "%FILENAME%" { emit(); next }
@@ -333,7 +333,7 @@ all_arches_at_version() { # all_arches_at_version <channel> <pkgver>
 rc_branch_pin() { # prints "pkgver commit", empty when no rc branch
   local ref="origin/rc" pkgbuild
   git -C "$BUILD_ROOT" fetch --quiet origin rc 2>/dev/null || true
-  pkgbuild=$(git -C "$BUILD_ROOT" show "$ref:pkgbuilds/omarchy/PKGBUILD" 2>/dev/null) || return 0
+  pkgbuild=$(git -C "$BUILD_ROOT" show "$ref:pkgbuilds/collie-desktop/PKGBUILD" 2>/dev/null) || return 0
   local pkgver commit
   pkgver=$(grep -E '^pkgver=' <<<"$pkgbuild" | head -1 | cut -d= -f2)
   commit=$(grep -E '^_commit=' <<<"$pkgbuild" | head -1 | cut -d= -f2 | tr -d "'\"")
@@ -409,7 +409,7 @@ wait_for_published() { # wait_for_published <channel> <version> [timeout-seconds
       [[ "${got%-*}" == "$want" ]] || pending+=" $arch=${got:-unreachable}"
     done
     if [[ -z "$pending" ]]; then
-      print_success "$channel now serves omarchy $want on every published architecture"
+      print_success "$channel now serves collie-desktop $want on every published architecture"
       return 0
     fi
     sleep 60
@@ -878,7 +878,7 @@ cmd_rc() { # cmd_rc <iso_mode> <wait> [version]  (version: start opening a minor
       print_info "$tag already tags this head — pinning it"
     else
       tag=$(rc_tag "$version" "$((${n:-0} + 1))")
-      confirm "Tag $DEV_BRANCH@${head:0:12} as $tag on $UPSTREAM_REPO, pin omarchy + omarchy-settings to it and publish to rc + edge?" || exit 1
+      confirm "Tag $DEV_BRANCH@${head:0:12} as $tag on $UPSTREAM_REPO, pin collie-desktop + collie-settings to it and publish to rc + edge?" || exit 1
       ensure_mirror_clone
       push_upstream_ref "$head" "refs/tags/$tag"
       if [[ "$(resolve_tag_commit "$tag")" != "$head" ]]; then
@@ -889,7 +889,7 @@ cmd_rc() { # cmd_rc <iso_mode> <wait> [version]  (version: start opening a minor
     fi
     cut_pins "$tag"
   else
-    confirm "Pin omarchy + omarchy-settings to $ref@${head:0:12} as the next ${version}rcN and publish to rc + edge?" || exit 1
+    confirm "Pin collie-desktop + collie-settings to $ref@${head:0:12} as the next ${version}rcN and publish to rc + edge?" || exit 1
     cut_pins rc --base "$version" --ref "$ref"
   fi
 
@@ -1067,13 +1067,13 @@ cmd_ship() {
       exit 1
     fi
     stable_pub=$(published_version stable 2>/dev/null) || stable_pub="$version"
-    print_success "3/7 Promoted to stable: omarchy $stable_pub on every architecture"
+    print_success "3/7 Promoted to stable: collie-desktop $stable_pub on every architecture"
   fi
 
   # 4. Final pins onto master: the repo record. Edge already serves the final
   # from step 2, so the merge's publish finds nothing to build.
   local master_ver
-  master_ver=$(git -C "$BUILD_ROOT" show origin/master:pkgbuilds/omarchy/PKGBUILD 2>/dev/null | grep -E '^pkgver=' | head -1 | cut -d= -f2)
+  master_ver=$(git -C "$BUILD_ROOT" show origin/master:pkgbuilds/collie-desktop/PKGBUILD 2>/dev/null | grep -E '^pkgver=' | head -1 | cut -d= -f2)
   if [[ "$master_ver" == "$version" ]]; then
     print_success "4/7 master already carries the $version pins"
   else
@@ -1190,7 +1190,7 @@ next_step() { # prints "<command>|<description>"
 
 print_status() {
   print_header "Omarchy release status"
-  echo "  Channels (omarchy):"
+  echo "  Channels (collie-desktop):"
   echo "    edge:   $EDGE_VER"
   echo "    rc:     $RC_VER"
   echo "    stable: $STABLE_VER"

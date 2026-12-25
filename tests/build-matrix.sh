@@ -34,7 +34,7 @@ check "$GITHUB_ARM" linux-aarch64-pkgbase-shim aarch64
 check "$GITHUB_ARM" linux-firmware-cirrus-dx13260 aarch64
 pass "a linux-* package that is no kernel stays on GitHub's arm64 runner"
 
-for package in omarchy-settings gliff hyprland nvidia-open-dkms alinux; do
+for package in collie-settings gliff hyprland nvidia-open-dkms alinux; do
   check "$GITHUB_ARM" "$package" aarch64
   check "$DROPLET" "$package" x86_64
 done
@@ -48,7 +48,7 @@ pass "every runner is a JSON list of labels"
 
 # The matrix carries the rule: every entry names its runner, and it is the
 # one package_runner gives for that package and architecture.
-matrix=$("$ROOT/bin/build-matrix" linux-aurora linux-aarch64-pkgbase-shim omarchy-settings)
+matrix=$("$ROOT/bin/build-matrix" linux-aurora linux-aarch64-pkgbase-shim collie-settings)
 [[ $(jq '.include | length' <<<"$matrix") -ge 4 ]] || fail "matrix: $matrix"
 while read -r package arch runner; do
   [[ $runner == "$(package_runner "$package" "$arch")" ]] || fail "matrix entry $package $arch has runner $runner"
