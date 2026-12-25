@@ -21,7 +21,7 @@ makedepends=(
 )
 options=('!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('5754bb3be78e9bee319cec438c281f37fd149ead245ee73110fc9e1748b00924')
+sha256sums=('30aa91b63d54cf82495c9f93112c86c823fd30a14f0cacca092d9ce9cd7d0a04')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
