@@ -1,13 +1,13 @@
 # Maintainer: Collie
 pkgname='collie-settings-dev'
-pkgver=1.0.0.r7703.ga9ae4c7
+pkgver=1.0.0.r7705.g843fcca
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=a9ae4c730df77c90d5658e8f381860ca557c7ef6
+_commit=843fcca41117ad7e8e5b0f7ccb0c0b12c57c5767
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (main branch tip)'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
@@ -253,6 +253,10 @@ package() {
     install -Dm644 default/systemd/zram-generator.conf.d/90-collie.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/90-collie.conf"
   fi
   install -Dm644 default/systemd/system/plocate-updatedb.service.d/10-collie.conf "$pkgdir/usr/lib/systemd/system/plocate-updatedb.service.d/10-collie.conf"
+  # Conditional until every pinned source carries it.
+  if [[ -f default/systemd/system/plymouth-quit.service.d/10-collie-clear-firmware-logo.conf ]]; then
+    install -Dm644 default/systemd/system/plymouth-quit.service.d/10-collie-clear-firmware-logo.conf "$pkgdir/usr/lib/systemd/system/plymouth-quit.service.d/10-collie-clear-firmware-logo.conf"
+  fi
   # Collie's time servers in place of systemd's built-in
   # Arch pool, on both architectures. Conditional until the pinned source
   # carries the drop-in.

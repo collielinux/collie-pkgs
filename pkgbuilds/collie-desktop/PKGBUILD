@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-desktop'
 _tag=''
-_commit='a9ae4c730df77c90d5658e8f381860ca557c7ef6'
+_commit='843fcca41117ad7e8e5b0f7ccb0c0b12c57c5767'
 pkgver=1.0.0
-pkgrel=8
+pkgrel=9
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),

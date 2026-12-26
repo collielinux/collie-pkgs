@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-settings'
 _tag=''
-_commit='a9ae4c730df77c90d5658e8f381860ca557c7ef6'
+_commit='843fcca41117ad7e8e5b0f7ccb0c0b12c57c5767'
 pkgver=1.0.0
-pkgrel=8
+pkgrel=9
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
@@ -267,6 +267,10 @@ package() {
   # Older release pins still configure locate through install/config/locate.sh.
   if [[ -f default/systemd/system/plocate-updatedb.service.d/10-collie.conf ]]; then
     install -Dm644 default/systemd/system/plocate-updatedb.service.d/10-collie.conf "$pkgdir/usr/lib/systemd/system/plocate-updatedb.service.d/10-collie.conf"
+  fi
+  # Conditional until every pinned source carries it.
+  if [[ -f default/systemd/system/plymouth-quit.service.d/10-collie-clear-firmware-logo.conf ]]; then
+    install -Dm644 default/systemd/system/plymouth-quit.service.d/10-collie-clear-firmware-logo.conf "$pkgdir/usr/lib/systemd/system/plymouth-quit.service.d/10-collie-clear-firmware-logo.conf"
   fi
   # Collie's time servers in place of systemd's built-in
   # Arch pool, on both architectures. Conditional until the pinned source
