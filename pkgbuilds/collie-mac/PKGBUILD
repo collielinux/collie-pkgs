@@ -1,0 +1,54 @@
+# Maintainer: Collie
+# From Omarchy's omarchy-mac recipe by Scott Jones (omacom/omarchy-pkgs).
+
+pkgname=collie-mac
+# pkgver matches collie-mac/version at _commit. Bump pkgrel to re-pin or
+# rebuild the same add-on version; reset it to 1 when pkgver increases.
+pkgver=0.2.4
+pkgrel=1
+pkgdesc='Apple Silicon configuration and support services for Collie'
+arch=('aarch64')
+groups=('omarchy-platform-apple-silicon')
+# Owns /usr/share/collie-platform: one platform package per machine. Nothing
+# may depend on collie-platform; the provide exists only for the conflict.
+provides=('collie-platform')
+conflicts=('collie-platform' 'omarchy-mac')
+url='https://github.com/collielinux/collie-silicon-pkgs'
+license=('MIT')
+makedepends=('git' 'findutils')
+checkdepends=('diffutils' 'python' 'systemd')
+# An exact collie-silicon-pkgs main commit, never a branch.
+_commit=d6f693e5e441228f4ee99b0a5d48e1e48f7de513
+source=("collie-silicon-pkgs::git+https://github.com/collielinux/collie-silicon-pkgs.git#commit=${_commit}")
+sha256sums=('6cf4e2f49684cbe87b062d00aea2395d63627f0c259a01f680db28c17feda08d')
+
+prepare() {
+  # Tests and staging must not be able to read the other package's tree.
+  rm -rf "$srcdir/addon"
+  cp -a "$srcdir/collie-silicon-pkgs/collie-mac" "$srcdir/addon"
+  [[ $(<"$srcdir/addon/version") == "$pkgver" ]]
+  [[ $(git -C "$srcdir/collie-silicon-pkgs" rev-parse HEAD) == "$_commit" ]]
+}
+
+check() {
+  "$srcdir/addon/test/all"
+}
+
+package() {
+  # Runtime-only: the builder does not need the Collie desktop to stage or
+  # test the add-on. What every Mac needs comes from here, so an image's first
+  # boot has it offline and no owner can remove it: the speaker stack (whose
+  # speakersafetyd unit this package presets), audio routing, the GPU's Vulkan
+  # driver and the keyring of the Asahi repository the platform root names.
+  # The runtime's Apple package list keeps the removable defaults (video
+  # decode, wf-recorder, widevine, asahi-bless).
+  depends=('collie-desktop' 'bash' 'coreutils' 'diffutils' 'grep' 'sed' 'gawk' 'systemd' 'pciutils' 'kmod'
+           'mkinitcpio' 'networkmanager' 'iwd' 'python' 'pipewire' 'pipewire-pulse' 'libpulse' 'wireplumber'
+           'asahi-audio' 'speakersafetyd' 'alsa-ucm-conf-asahi' 'rtkit' 'pipewire-alsa'
+           'vulkan-asahi' 'asahi-alarm-keyring')
+
+  "$srcdir/addon/install" "$pkgdir"
+  install -Dm644 "$srcdir/addon/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$srcdir/addon/ORIGINS.md" "$pkgdir/usr/share/doc/$pkgname/ORIGINS.md"
+  printf '%s\n' "$_commit" >"$pkgdir/usr/share/collie-mac/source-revision"
+}

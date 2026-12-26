@@ -1,0 +1,54 @@
+# Maintainer: Collie
+# From Omarchy's omarchy-mac-boot recipe by Marcelo Alcantara (omacom/omarchy-pkgs).
+
+pkgname=collie-mac-boot
+# pkgver is the UTC commit date of _commit. Reset pkgrel to 1 when pkgver
+# changes; bump it to re-pin or rebuild on the same day.
+pkgver=20261226
+pkgrel=1
+pkgdesc='Apple Silicon boot support for Collie: initramfs, in-place encryption, first boot and Limine activation'
+arch=('aarch64')
+groups=('omarchy-platform-apple-silicon')
+url='https://github.com/collielinux/collie-silicon-pkgs'
+license=('MIT')
+makedepends=('git')
+# The device tree overlay tests run dtc, fdtoverlay and fdtget.
+checkdepends=('dtc')
+conflicts=('omarchy-mac-boot')
+install=collie-mac-boot.install
+# An exact collie-silicon-pkgs main commit, never a branch.
+_commit=d6f693e5e441228f4ee99b0a5d48e1e48f7de513
+source=("collie-silicon-pkgs::git+https://github.com/collielinux/collie-silicon-pkgs.git#commit=${_commit}")
+sha256sums=('6cf4e2f49684cbe87b062d00aea2395d63627f0c259a01f680db28c17feda08d')
+
+prepare() {
+  # Tests and staging must not be able to read the other package's tree.
+  rm -rf "$srcdir/boot"
+  cp -a "$srcdir/collie-silicon-pkgs/collie-mac-boot" "$srcdir/boot"
+  [[ $(git -C "$srcdir/collie-silicon-pkgs" rev-parse HEAD) == "$_commit" ]]
+  [[ $(TZ=UTC0 git -C "$srcdir/collie-silicon-pkgs" show -s --format=%cd --date=format-local:%Y%m%d HEAD) == "$pkgver" ]]
+}
+
+check() {
+  "$srcdir/boot/test/all"
+}
+
+package() {
+  # Runtime-only, so the builder stages and tests the payload without the
+  # desktop. 1.39.0-2 is the first limine-mkinitcpio-hook that leaves a Mac's
+  # /boot to mkinitcpio until Limine is activated. update-m1n1 builds stage 2
+  # from m1n1 and U-Boot, so neither can be removed; m1n1 is the virtual name,
+  # leaving its provider (m1n1-aurora) to the image, as the kernel is. First
+  # boot populates the Asahi repository's keyring.
+  depends=('collie-desktop' 'limine' 'limine-mkinitcpio-hook>=1.39.0-2' 'limine-snapper-sync' 'asahi-scripts'
+           'm1n1' 'uboot-asahi' 'asahi-alarm-keyring'
+           'bash' 'binutils' 'btrfs-progs' 'coreutils' 'cpio' 'cryptsetup' 'diffutils' 'gawk' 'gnupg' 'grep'
+           'gum' 'gzip' 'kbd' 'mkinitcpio' 'sed' 'systemd' 'util-linux')
+
+  "$srcdir/boot/install" "$pkgdir"
+  printf '%s\n' "$_commit" | install -Dm644 /dev/stdin "$pkgdir/usr/share/collie-mac/boot-source-revision"
+
+  # Administrator-editable: every /etc file and the initramfs helpers an image
+  # may rewrite.
+  mapfile -t backup < <(cd "$pkgdir" && find etc usr/lib/collie/initcpio -type f | sort)
+}

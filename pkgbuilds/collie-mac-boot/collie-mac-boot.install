@@ -1,0 +1,24 @@
+_collie_mac_boot_start_efi_vars() {
+  # multi-user.target pulls the unit in only from the next boot; start it now
+  # so the first shutdown after this transaction saves runtime EFI changes.
+  [[ -d /run/systemd/system ]] || return 0
+  systemctl start collie-mac-efi-vars.service 2>/dev/null || true
+}
+
+post_install() {
+  _collie_mac_boot_start_efi_vars
+}
+
+_collie_mac_boot_limine_menu_defaults() {
+  # A menu that still carries an old activation's timeout: 3 takes the
+  # template's timeout and quiet mode; any other menu is left alone.
+  local esp
+  collie-mac-limine-active >/dev/null 2>&1 || return 0
+  esp=$(collie-mac-esp 2>/dev/null) || return 0
+  /usr/lib/collie/mac-boot/limine-menu-defaults "$esp/limine.conf" /usr/share/collie/default/limine/limine.conf || true
+}
+
+post_upgrade() {
+  _collie_mac_boot_limine_menu_defaults
+  _collie_mac_boot_start_efi_vars
+}
