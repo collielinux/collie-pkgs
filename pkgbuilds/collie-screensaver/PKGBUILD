@@ -1,9 +1,9 @@
 # Maintainer: Collie
 
 pkgname=collie-screensaver
-pkgver=1.4.1
-# The commit that is version 1.4.1.
-_commit=c87bdc85352d967541d6ce86808b61967e424462
+pkgver=1.5.0
+# The commit that is version 1.5.0.
+_commit=de6484e884d076b73e1fdf1d86384d87ac4a23b0
 pkgrel=1
 pkgdesc='Native Wayland screensaver for Collie'
 arch=('x86_64' 'aarch64')
@@ -23,7 +23,7 @@ makedepends=(
 )
 options=('!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
-sha256sums=('e6cf725e1e186f63e3509d1fbd950dd6d34c415faf1d2e9c68cfc24df1c4a427')
+sha256sums=('9637e8790414a7e8fa923b7af480cba31fa0358274b083260391b697273d016b')
 
 build() {
   cd "$srcdir/$pkgname-$_commit"
