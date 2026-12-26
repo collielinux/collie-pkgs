@@ -1,0 +1,92 @@
+name: Build linux-collie on Modal
+
+# The same kernel as linux-collie.yml, compiled on a rented 32-core machine. It
+# costs credits, so it runs when this file changes or when someone starts it.
+# Modal only compiles; signing and the release stay here.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["agent/**"]
+    paths:
+      - ".github/workflows/linux-collie-modal.yml"
+
+concurrency:
+  group: linux-collie-modal
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(CARCH=x86_64 bash -c 'source pkgbuilds/linux-collie/PKGBUILD; echo "linux-collie-$pkgver-$pkgrel"')
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          # A published version never changes: a different build needs a new pkgrel.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already built"
+            echo "build=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "build=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.version.outputs.build == 'true'
+        with:
+          python-version: "3.14"
+
+      # No signing key in this step: it runs the kernel's and NVIDIA's own
+      # build scripts.
+      - name: Build
+        if: steps.version.outputs.build == 'true'
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          pip install --quiet modal==1.7.1
+          python .github/scripts/linux_collie_modal.py build out
+
+      # Kept before signing, so a failure later on does not cost another build.
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.build == 'true'
+        with:
+          name: linux-collie
+          path: out/
+          compression-level: 0
+          retention-days: 7
+
+      - name: Sign
+        if: steps.version.outputs.build == 'true'
+        env:
+          COLLIE_GPG_PRIVATE_KEY: ${{ secrets.COLLIE_GPG_PRIVATE_KEY }}
+          SIGNING_KEYID: 9F3E21B3409AD8BE7F052F40880D5BEFD2163444
+        run: |
+          set -euo pipefail
+          sudo chown -R "$USER" out
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$COLLIE_GPG_PRIVATE_KEY" | gpg --batch --import
+          for package in out/*.pkg.tar.zst; do
+            gpg --batch --yes --pinentry-mode loopback --local-user "$SIGNING_KEYID" --detach-sign --no-armor "$package"
+          done
+          rm -rf "$GNUPGHOME"
+          ls -l out
+
+      - name: Keep it as a release
+        if: steps.version.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" out/*.pkg.tar.zst out/*.sig --prerelease --target "$GITHUB_SHA" \
+            --title "$TAG" --notes "Kernel build that publish-repo.yml copies into the package repository."
