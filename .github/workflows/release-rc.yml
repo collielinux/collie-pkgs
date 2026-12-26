@@ -266,7 +266,7 @@ jobs:
       # MAC_INSTALLER_DISPATCH_TOKEN in the publish environment; never fails
       # the release.
       - name: Notify omarchy-mac-installer
-        if: ${{ !cancelled() && github.ref == 'refs/heads/master' && hashFiles('release-record.json') != '' }}
+        if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch && hashFiles('release-record.json') != '' }}
         continue-on-error: true
         env:
           MAC_INSTALLER_DISPATCH_TOKEN: ${{ secrets.MAC_INSTALLER_DISPATCH_TOKEN }}

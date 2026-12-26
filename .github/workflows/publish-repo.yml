@@ -4,7 +4,7 @@ name: Publish package repo
 # databases with COLLIE_GPG_PRIVATE_KEY, and publishes them as a release whose
 # assets the tsuchi sync timer pulls into /srv/pkgs: `package-repo-beta` for
 # beta, `package-repo` for stable. promote-repo.yml copies a tested beta to
-# stable unchanged, so a run by hand reaches stable only from master.
+# stable unchanged, so a run by hand reaches stable only from the default branch.
 #
 # Layout produced per arch (matches what pacman expects under
 # [collie] Server = .../collie/$arch):
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   build:
-    if: inputs.channel != 'stable' || github.ref == 'refs/heads/master'
+    if: inputs.channel != 'stable' || github.ref_name == github.event.repository.default_branch
     strategy:
       fail-fast: false
       matrix:

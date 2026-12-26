@@ -93,7 +93,7 @@ jobs:
             --title "$TAG" --notes "Kernel build that publish-repo.yml copies into the package repository."
 
       - name: Publish it
-        if: steps.version.outputs.build == 'true' && github.ref == 'refs/heads/master'
+        if: steps.version.outputs.build == 'true' && github.ref_name == github.event.repository.default_branch
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run publish-repo.yml --ref master
+        run: gh workflow run publish-repo.yml --ref "$GITHUB_REF_NAME"

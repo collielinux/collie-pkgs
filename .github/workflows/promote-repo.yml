@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   promote:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     steps:
       - name: Copy the beta release to stable

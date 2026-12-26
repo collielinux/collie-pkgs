@@ -527,7 +527,7 @@ jobs:
       # Runs after a failed publish too: edge/aarch64 goes before rc and
       # stable, and the record shows whether its slot landed.
       - name: Notify omarchy-mac-installer
-        if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+        if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch }}
         continue-on-error: true
         env:
           MAC_INSTALLER_DISPATCH_TOKEN: ${{ secrets.MAC_INSTALLER_DISPATCH_TOKEN }}
