@@ -1,0 +1,39 @@
+name: Check Modal
+
+# Builds a tiny package on Modal, to prove the account, the Arch image and the
+# way packages come back before a kernel build spends credits on them.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, "agent/**"]
+    paths:
+      - ".github/scripts/linux_collie_modal.py"
+      - ".github/workflows/modal-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build a tiny package on Modal
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z $MODAL_TOKEN_ID || -z $MODAL_TOKEN_SECRET ]]; then
+            echo "::error::MODAL_TOKEN_ID or MODAL_TOKEN_SECRET is missing"
+            exit 1
+          fi
+          pip install --quiet modal==1.7.1
+          python .github/scripts/linux_collie_modal.py check out
