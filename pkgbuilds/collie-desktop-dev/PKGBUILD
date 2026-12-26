@@ -1,13 +1,13 @@
 # Maintainer: Collie
 pkgname='collie-desktop-dev'
-pkgver=1.0.0.r7675.g65127f4
+pkgver=1.0.0.r7676.g5aa1601
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=65127f44535b59fc5764a339d30562535536f447
+_commit=5aa1601db9ab1d51eae025483fa3284836c6b8b4
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands (main branch tip)'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -86,7 +86,7 @@ makedepends=(
 # build from a local source tree instead (mirrors omarchy-zsh/omarchy-fish DX);
 # the arrays are emptied below so nothing is downloaded in that case.
 source=("collie::git+https://github.com/collielinux/collie.git#commit=${_commit}")
-sha256sums=('3c7b94b00d423c72d6b1be3167626f68f722287bc069a71d4d64d6470e9d1010')
+sha256sums=('ae289f75e924ea9199b33df7668aab1c2720b28b6fc38511824e8ea9d7535e67')
 if [[ -n "${COLLIE_SRC:-}" ]]; then
   source=()
   sha256sums=()

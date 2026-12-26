@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-desktop'
 _tag=''
-_commit='65127f44535b59fc5764a339d30562535536f447'
+_commit='5aa1601db9ab1d51eae025483fa3284836c6b8b4'
 pkgver=1.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -102,7 +102,7 @@ if [[ -n "${COLLIE_SRC:-}" ]]; then
   sha256sums=()
 else
   source=("collie::git+https://github.com/collielinux/collie.git#commit=${_commit}")
-  sha256sums=('3c7b94b00d423c72d6b1be3167626f68f722287bc069a71d4d64d6470e9d1010')
+  sha256sums=('ae289f75e924ea9199b33df7668aab1c2720b28b6fc38511824e8ea9d7535e67')
 fi
 
 prepare() {
