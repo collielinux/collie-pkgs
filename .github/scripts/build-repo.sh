@@ -9,6 +9,14 @@
 # packages are taken from that beta (/src/previous) with their signatures, which
 # sign-repo.sh checks. A rebuild against newer libraries therefore needs a new
 # pkgrel, as it does for anyone who already has the package.
+#
+#   build-repo.sh              every recipe
+#   build-repo.sh list         name the recipes that changed, building nothing
+#   build-repo.sh one RECIPE   that recipe alone
+#
+# publish-repo.yml first has modal_packages.py build the changed recipes on
+# rented machines, which run `one`, and leaves the results in /src/built. What
+# is missing from there, for any reason, is built here.
 
 set -euo pipefail
 shopt -s nullglob
@@ -47,30 +55,47 @@ if [[ $ARCH == "aarch64" ]]; then
   recipes+=(linux-collie-dtbs collie-mac collie-mac-boot ghostty)
 fi
 
-out=/src/unsigned
-previous=/src/previous
-mkdir -p "$out" /build
-
-# A full upgrade: the pinned image is older than the mirrors, and installing one
-# new package over old ones can break the rest.
-pacman -Syyu --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
-useradd -m -s /bin/bash builder
-sed -i -E '/^OPTIONS=/s/([( ])debug\b/\1!debug/' /etc/makepkg.conf
+src=${COLLIE_BUILD_SRC:-/src}
+out=$src/unsigned
+previous=$src/previous
+mode=${1:-all}
 
 recipe_hash() {
-  awk -v recipe="$1" '$1 == recipe { print $2 }' /src/recipe-hashes.txt
+  awk -v recipe="$1" '$1 == recipe { print $2 }' "$src/recipe-hashes.txt"
 }
 
-# The last beta's packages for a recipe, when it was built from the recipe with
-# this hash.
-reuse() {
-  local recipe=$1 hash=$2 line files file
+# Sets `files` to the last beta's packages for a recipe, when they are all there
+# and were built from the recipe with this hash.
+published() {
+  local recipe=$1 hash=$2 line file
+  files=()
   line=$(awk -v recipe="$recipe" -v hash="$hash" '$1 == recipe && $2 == hash' "$previous/recipes.txt" 2>/dev/null) || return 1
   read -ra files <<<"${line#* * }"
   (( ${#files[@]} > 0 )) || return 1
   for file in "${files[@]}"; do
     [[ -s $previous/$ARCH/$file && -s $previous/$ARCH/$file.sig ]] || return 1
   done
+}
+
+if [[ $mode == "list" ]]; then
+  for recipe in "${recipes[@]}"; do
+    hash=$(recipe_hash "$recipe")
+    published "$recipe" "$hash" || echo "$recipe $hash"
+  done
+  exit
+fi
+
+mkdir -p "$out" /build
+
+# A full upgrade: the pinned image is older than the mirrors, and installing one
+# new package over old ones can break the rest.
+pacman -Syyu --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
+id builder &>/dev/null || useradd -m -s /bin/bash builder
+sed -i -E '/^OPTIONS=/s/([( ])debug\b/\1!debug/' /etc/makepkg.conf
+
+reuse() {
+  local recipe=$1 hash=$2 files file
+  published "$recipe" "$hash" || return 1
   for file in "${files[@]}"; do
     cp "$previous/$ARCH/$file" "$previous/$ARCH/$file.sig" "$out/"
   done
@@ -79,6 +104,14 @@ reuse() {
 
 record() {
   echo "$*" >>"$out/recipes.txt"
+}
+
+# The packages modal_packages.py brought back for a recipe.
+take_built() {
+  local recipe=$1 files=("$src/built/$1"/*.pkg.tar.*)
+  (( ${#files[@]} > 0 )) || return 1
+  mv "${files[@]}" "$out/"
+  record "$recipe" "$(recipe_hash "$recipe")" "${files[@]##*/}"
 }
 
 # The last beta's packages for a driver or an app whose new recipe does not
@@ -97,7 +130,7 @@ build() {
   local recipe=$1 dir fields packages needed files flags=(--noconfirm --nodeps -f --skippgpcheck)
   # A directory per attempt. They go when the container does.
   dir=$(mktemp -d "/build/$recipe.XXXXXX")
-  cp -a "/src/pkgbuilds/$recipe/." "$dir/"
+  cp -a "$src/pkgbuilds/$recipe/." "$dir/"
   chown -R builder:builder "$dir"
   # depends too: collie-nvim needs neovim at build time and it lives in depends,
   # not makedepends. The recipes that only copy files, or whose dependencies are
@@ -142,10 +175,19 @@ build() {
   record "$recipe" "$(recipe_hash "$recipe")" "${files[@]##*/}"
 }
 
+if [[ $mode == "one" ]]; then
+  # The rented machines have cores to spare, which make does not use unasked.
+  export MAKEFLAGS="-j$(nproc)"
+  build "$2" || { sleep 30; build "$2"; }
+  exit
+fi
+
 failed=()
 for recipe in "${recipes[@]}"; do
   if reuse "$recipe" "$(recipe_hash "$recipe")"; then
     echo "=== $recipe is unchanged"
+  elif take_built "$recipe"; then
+    echo "=== $recipe was built on Modal"
   else
     echo "::group::Building $recipe"
     # Once more after a pause: most failures are a download server's.
@@ -165,7 +207,7 @@ done
 # A package that depends on one nobody publishes cannot be installed or updated.
 # That stops the run for what every machine has, and is only reported for a
 # driver, an app or Apple Silicon, whose missing packages may be in the AUR.
-bash /src/.github/scripts/check-installable.sh /src/unsigned /src/kernel || failed+=("installable-check")
+bash "$src/.github/scripts/check-installable.sh" "$out" "$src/kernel" || failed+=("installable-check")
 
 # Fail loudly rather than publish a partial repo, once every recipe had a turn.
 if (( ${#failed[@]} > 0 )); then

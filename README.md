@@ -551,7 +551,8 @@ prefixes remain unchanged so existing PRs keep receiving updates. The separate
   (`linux-collie.yml` does the same on GitHub, in hours). `publish-repo.yml` copies
   the newest such release into the x86_64 repository.
 - **Collie's own packages go to beta first.** `publish-repo.yml` builds and publishes
-  beta. Once testers have run it, `promote-repo.yml` copies that same build to stable.
+  beta. The recipes that changed build on Modal, each on its own machine
+  (`modal_packages.py`), and GitHub's runner builds any that Modal does not finish. Once testers have run it, `promote-repo.yml` copies that same build to stable.
 - `sync-upstream.yml` reports each completed run to Basecamp when
   `BASECAMP_CHATBOT_URL` is set, identifying the hourly or six-hourly group.
   Individual package update and PR check

@@ -15,7 +15,8 @@ name: Publish package repo
 # linux-collie takes hours to compile, so it builds on its own (linux-collie.yml,
 # linux-collie-modal.yml) and this workflow puts the newest finished kernel
 # release into the repository. The other recipes build here, and only when they
-# changed since the last beta.
+# changed since the last beta: on Modal (modal_packages.py), or on GitHub's own
+# runner for any that Modal does not finish.
 
 on:
   workflow_dispatch:
@@ -85,6 +86,23 @@ jobs:
             echo "::notice::The last beta does not say which recipes it was built from; building everything"
           fi
           rm -f previous/*.tar.gz
+
+      # Every changed recipe at once, on rented machines. It costs credits, a few
+      # cents for most runs. Whatever it does not bring back, the next step
+      # builds, so its failure is not the run's.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build changed packages on Modal (${{ matrix.arch }})
+        continue-on-error: true
+        timeout-minutes: 90
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          pip install --quiet modal==1.7.1
+          python .github/scripts/modal_packages.py "${{ matrix.arch }}"
 
       # No signing key in this step: it runs every recipe's own build scripts.
       - name: Build packages (${{ matrix.arch }})
