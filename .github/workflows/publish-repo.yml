@@ -114,8 +114,11 @@ jobs:
           name: repo-${{ matrix.arch }}
           path: repo-out/
 
+  # One architecture's failure does not hold up the other: the one that failed
+  # keeps its last published packages, and the run still ends red.
   release:
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'failure') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -135,12 +138,27 @@ jobs:
         run: |
           set -euo pipefail
           cd assets
-          cat SHA256SUMS.* > SHA256SUMS
           rm -f SHA256SUMS.*
+          kept=
+          for arch in x86_64 aarch64; do
+            [[ -f repo-$arch.tar.gz ]] && continue
+            gh release download "$RELEASE" --dir . --pattern "repo-$arch.tar.gz"
+            # Missing only from a release older than the recipe lists.
+            gh release download "$RELEASE" --dir . --pattern "recipes-$arch.txt" || touch "recipes-$arch.txt"
+            kept+=" $arch"
+            echo "::warning::$arch did not build; it keeps its last published packages"
+          done
+          if [[ $kept == " x86_64 aarch64" ]]; then
+            echo "::error::Neither architecture built; nothing to publish"
+            exit 1
+          fi
+          sha256sum repo-*.tar.gz > SHA256SUMS
+          notes="Rolling snapshot consumed by the tsuchi sync."
+          [[ -z $kept ]] || notes+=" Not rebuilt in this one, and kept from before:$kept."
           # Recreate the release each publish so target_commitish tracks the
           # commit; the tsuchi sync uses it to detect new snapshots.
           gh release delete "$RELEASE" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$RELEASE" --prerelease \
             --target "${{ github.sha }}" \
-            --title "Collie packages (${{ inputs.channel }})" --notes "Rolling snapshot consumed by the tsuchi sync."
+            --title "Collie packages (${{ inputs.channel }})" --notes "$notes"
           gh release upload "$RELEASE" repo-*.tar.gz SHA256SUMS recipes-*.txt
