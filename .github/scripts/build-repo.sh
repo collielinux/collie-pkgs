@@ -22,7 +22,20 @@ hosted=(
   aether asdcontrol cliamp disktree-bin hex-bin hype mise-bin monologue signed
   ttf-ia-writer ttf-jetbrains-mono-nerd-basic ttfx tzupdate ufw-docker vi yaru-icon-theme yay
 )
-recipes=("${collie[@]}" "${hosted[@]}")
+# Drivers and firmware for particular machines, installed by collie's
+# install/hardware. Many download from a vendor's site, so one that does not
+# build keeps its last published packages instead of failing the run.
+drivers=(libfprint-git qmk-hid v4l2-relayd xpadneo-dkms)
+if [[ $ARCH == "aarch64" ]]; then
+  drivers+=(iptsd qcom-firmware-extract qemu-user-static surface-pro-11-sensors surface-pro-11-support)
+else
+  drivers+=(
+    dell-xps-touchpad-haptics dell-xps13-sidecar-amps intel-ipu7-camera lib32-nvidia-580xx-utils
+    linux-firmware-cirrus-dx13260 macbook12-spi-driver-dkms nvidia-580xx-utils supergfxctl
+    tuxedo-drivers-nocompatcheck-dkms yt6801-dkms
+  )
+fi
+recipes=("${collie[@]}" "${hosted[@]}" "${drivers[@]}")
 # Apple Silicon packages exist only on aarch64, and Arch has Ghostty for x86_64.
 if [[ $ARCH == "aarch64" ]]; then
   recipes+=(collie-mac collie-mac-boot ghostty)
@@ -42,10 +55,11 @@ recipe_hash() {
   awk -v recipe="$1" '$1 == recipe { print $2 }' /src/recipe-hashes.txt
 }
 
-# The last beta's packages for a recipe, when it was built from this very recipe.
+# The last beta's packages for a recipe, when it was built from the recipe with
+# this hash.
 reuse() {
-  local recipe=$1 line files file
-  line=$(awk -v recipe="$recipe" -v hash="$(recipe_hash "$recipe")" '$1 == recipe && $2 == hash' "$previous/recipes.txt" 2>/dev/null) || return 1
+  local recipe=$1 hash=$2 line files file
+  line=$(awk -v recipe="$recipe" -v hash="$hash" '$1 == recipe && $2 == hash' "$previous/recipes.txt" 2>/dev/null) || return 1
   read -ra files <<<"${line#* * }"
   (( ${#files[@]} > 0 )) || return 1
   for file in "${files[@]}"; do
@@ -54,13 +68,23 @@ reuse() {
   for file in "${files[@]}"; do
     cp "$previous/$ARCH/$file" "$previous/$ARCH/$file.sig" "$out/"
   done
-  record "$recipe" "${files[@]}"
+  record "$recipe" "$hash" "${files[@]}"
 }
 
 record() {
-  local recipe=$1
-  shift
-  echo "$recipe $(recipe_hash "$recipe") $*" >>"$out/recipes.txt"
+  echo "$*" >>"$out/recipes.txt"
+}
+
+# The last beta's packages for a driver whose new recipe does not build. They
+# stay recorded under the recipe they came from, so the next run tries again.
+keep_driver() {
+  local recipe=$1 hash
+  hash=$(awk -v recipe="$recipe" '$1 == recipe { print $2 }' "$previous/recipes.txt" 2>/dev/null) || true
+  if [[ -n $hash ]] && reuse "$recipe" "$hash"; then
+    echo "::warning::$recipe did not build on $ARCH; keeping its last published packages"
+  else
+    echo "::warning::$recipe did not build on $ARCH and has none published yet; leaving it out"
+  fi
 }
 
 build() {
@@ -73,7 +97,8 @@ build() {
   # not makedepends. The recipes that only copy files, or whose dependencies are
   # not in the repositories this container has, need makedepends alone.
   case $recipe in
-    collie-desktop* | collie-settings* | *-bin | ttf-* | ufw-docker | yaru-icon-theme) fields="makedepends" ;;
+    collie-desktop* | collie-settings* | *-bin | *-dkms | *nvidia-580xx* | ttf-* | ufw-docker | yaru-icon-theme) fields="makedepends" ;;
+    dell-* | linux-firmware-*) fields="makedepends" ;;
     # Their recipes run the packages' own tests, which need these.
     collie-mac*) fields="makedepends|checkdepends" ;;
     # power-profiles-daemon's meson setup asks for its test tools.
@@ -90,6 +115,10 @@ build() {
   mapfile -t needed < <(comm -23 \
     <(sed -nE "s/^\s*($fields)(_$ARCH)? = //p" <<<"$srcinfo" | sed 's/[<>=].*//; /^$/d' | sort -u) \
     <(sed -n 's/^pkgname = //p' <<<"$srcinfo" | sort -u))
+  # Another of these drivers, which only the finished package needs.
+  if [[ $recipe == "intel-ipu7-camera" ]]; then
+    mapfile -t needed < <(printf '%s\n' "${needed[@]}" | grep -vx 'v4l2-relayd')
+  fi
   if (( ${#needed[@]} > 0 )); then
     pacman -S --disable-sandbox --needed --noconfirm "${needed[@]}" || return 1
   fi
@@ -104,18 +133,26 @@ build() {
     return 1
   fi
   mv "${files[@]}" "$out/"
-  record "$recipe" "${files[@]##*/}"
+  record "$recipe" "$(recipe_hash "$recipe")" "${files[@]##*/}"
 }
 
 failed=()
 for recipe in "${recipes[@]}"; do
-  if reuse "$recipe"; then
+  if reuse "$recipe" "$(recipe_hash "$recipe")"; then
     echo "=== $recipe is unchanged"
   else
     echo "::group::Building $recipe"
     # Once more after a pause: most failures are a download server's.
-    build "$recipe" || { sleep 30; build "$recipe"; } || failed+=("$recipe")
+    built=true
+    build "$recipe" || { sleep 30; build "$recipe"; } || built=false
     echo "::endgroup::"
+    if [[ $built == "false" ]]; then
+      if [[ " ${drivers[*]} " == *" $recipe "* ]]; then
+        keep_driver "$recipe"
+      else
+        failed+=("$recipe")
+      fi
+    fi
   fi
 done
 
