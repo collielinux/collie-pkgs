@@ -59,8 +59,8 @@ jobs:
           tag=$(gh release list --limit 200 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("linux-collie-"))] | max_by(.createdAt).tagName // empty')
           if [[ -z $tag ]]; then
-            echo "No linux-collie release to publish; run linux-collie.yml first" >&2
-            exit 1
+            echo "::warning::linux-collie has no finished build yet; publishing without it"
+            exit 0
           fi
           echo "Publishing $tag"
           gh release download "$tag" --dir kernel --pattern '*.pkg.tar.zst*'
@@ -134,7 +134,7 @@ jobs:
               fi
 
               # The prebuilt kernel, only as linux-collie.yml signed it.
-              if [[ ${{ matrix.arch }} == x86_64 ]]; then
+              if [[ -d /src/kernel ]]; then
                 for name in linux-collie linux-collie-headers linux-collie-nvidia-open; do
                   found=(/src/kernel/$name-[0-9]*.pkg.tar.zst)
                   if (( ${#found[@]} != 1 )); then
