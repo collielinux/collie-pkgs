@@ -5,7 +5,7 @@ pkgname=collie-mac
 # pkgver matches collie-mac/version at _commit. Bump pkgrel to re-pin or
 # rebuild the same add-on version; reset it to 1 when pkgver increases.
 pkgver=0.2.14
-pkgrel=1
+pkgrel=2
 pkgdesc='Apple Silicon configuration and support services for Collie'
 arch=('aarch64')
 groups=('omarchy-platform-apple-silicon')
@@ -18,9 +18,9 @@ license=('MIT')
 makedepends=('git' 'findutils')
 checkdepends=('diffutils' 'lua' 'python' 'systemd')
 # An exact collie-silicon-pkgs main commit, never a branch.
-_commit=60e3ed7791463cd1f578a25108a88250569658f2
+_commit=357f2025ba8836ba3f5412f2da975867046b2a02
 source=("collie-silicon-pkgs::git+https://github.com/collielinux/collie-silicon-pkgs.git#commit=${_commit}")
-sha256sums=('47ffc4046a2e75593094eaefa34f0c78e74233ff7ccf68b560e61c08745412f2')
+sha256sums=('830bcffbe2701ed9e35b007cdc4607505b316c4df7f3cff8b77c15e21f37019d')
 
 prepare() {
   # Tests and staging must not be able to read the other package's tree.
