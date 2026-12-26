@@ -5,11 +5,6 @@ name: Check Modal
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master, "agent/**"]
-    paths:
-      - ".github/scripts/linux_collie_modal.py"
-      - ".github/workflows/modal-check.yml"
 
 permissions:
   contents: read

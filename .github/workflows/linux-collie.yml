@@ -3,15 +3,11 @@ name: Build linux-collie
 # Compiles Collie's x86_64 kernel (pkgbuilds/linux-collie) and keeps the signed
 # packages in a release named after the version. publish-repo.yml copies the
 # newest of those releases into the package repository, so the kernel compiles
-# once per version rather than on every publish.
+# once per version rather than on every publish. linux-collie-modal.yml does the
+# same in a third of the time; this is the fallback, run by hand.
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master, "agent/**"]
-    paths:
-      - "pkgbuilds/linux-collie/**"
-      - ".github/workflows/linux-collie.yml"
 
 concurrency:
   group: linux-collie-${{ github.ref }}

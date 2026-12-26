@@ -17,10 +17,8 @@ name: Publish merged packages
 # run at a scratch prefix inside the live bucket; empty means the real
 # channel paths.
 
+# Collie publishes with publish-repo.yml, so this runs only by hand.
 on:
-  push:
-    branches: [master]
-    paths: ["pkgbuilds/**"]
   workflow_dispatch:
     inputs:
       packages:

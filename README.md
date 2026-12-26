@@ -546,10 +546,12 @@ prefixes remain unchanged so existing PRs keep receiving updates. The separate
   includes the kernels (`linux-omarchy*`, `linux-aurora`): bump
   them by PR.
 - **`linux-collie` is generated, not edited.** `bin/update-linux-collie <omarchy-pkgs checkout>`
-  rewrites the recipe from Omarchy's current kernel. Pushing the result to `master`
-  makes `linux-collie.yml` compile it (hours), keep it as a `linux-collie-<version>`
-  release and start `publish-repo.yml`, which copies the newest such release into
-  the x86_64 repository.
+  rewrites the recipe from Omarchy's current kernel. `linux-collie-modal.yml`
+  compiles it on Modal and keeps it as a `linux-collie-<version>` release
+  (`linux-collie.yml` does the same on GitHub, in hours). `publish-repo.yml` copies
+  the newest such release into the x86_64 repository.
+- **Collie's own packages go to beta first.** `publish-repo.yml` builds and publishes
+  beta. Once testers have run it, `promote-repo.yml` copies that same build to stable.
 - `sync-upstream.yml` reports each completed run to Basecamp when
   `BASECAMP_CHATBOT_URL` is set, identifying the hourly or six-hourly group.
   Individual package update and PR check

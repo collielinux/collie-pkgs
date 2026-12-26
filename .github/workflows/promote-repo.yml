@@ -1,0 +1,48 @@
+name: Promote beta to stable
+
+# Copies the packages beta testers run into the stable release, byte for byte,
+# so stable gets exactly what was tested. COMMIT is the beta being promoted,
+# as its release's target shows: a newer beta published meanwhile stops this.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Full commit of the tested beta"
+        required: true
+
+concurrency:
+  group: package-repo
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Copy the beta release to stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          beta=$(gh release view package-repo-beta --json targetCommitish --jq .targetCommitish)
+          if [[ $beta != "$COMMIT" ]]; then
+            echo "::error::Beta is $beta, not $COMMIT"
+            exit 1
+          fi
+          mkdir assets
+          gh release download package-repo-beta --dir assets
+          cd assets
+          sha256sum --check --strict SHA256SUMS
+          # Both architectures, or nothing.
+          [[ -s repo-x86_64.tar.gz && -s repo-aarch64.tar.gz ]]
+          (( $(wc -l <SHA256SUMS) == 2 ))
+          gh release delete package-repo --yes --cleanup-tag 2>/dev/null || true
+          gh release create package-repo --prerelease --target "$COMMIT" \
+            --title "Collie packages (stable)" --notes "Rolling snapshot consumed by the tsuchi sync."
+          gh release upload package-repo repo-*.tar.gz SHA256SUMS

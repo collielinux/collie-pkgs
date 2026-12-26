@@ -1,8 +1,10 @@
 name: Publish package repo
 
 # Builds the Collie-owned package set per architecture, signs the repo
-# databases with COLLIE_GPG_PRIVATE_KEY, and publishes a `package-repo`
-# release whose assets the tsuchi sync timer pulls into /srv/pkgs.
+# databases with COLLIE_GPG_PRIVATE_KEY, and publishes them as a release whose
+# assets the tsuchi sync timer pulls into /srv/pkgs: `package-repo-beta` for
+# beta, `package-repo` for stable. promote-repo.yml copies a tested beta to
+# stable unchanged, so a run by hand reaches stable only from master.
 #
 # Layout produced per arch (matches what pacman expects under
 # [collie] Server = .../collie/$arch):
@@ -15,25 +17,20 @@ name: Publish package repo
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
-    paths:
-      - "pkgbuilds/collie-desktop/**"
-      - "pkgbuilds/collie-desktop-dev/**"
-      - "pkgbuilds/collie-settings/**"
-      - "pkgbuilds/collie-settings-dev/**"
-      - "pkgbuilds/collie-mac/**"
-      - "pkgbuilds/collie-mac-boot/**"
-      - "pkgbuilds/collie-keyring/**"
-      - "pkgbuilds/collie-nvim/**"
-      - "pkgbuilds/collie-screensaver/**"
-      - "pkgbuilds/owe/**"
-      - "pkgbuilds/shear/**"
-      - "pkgbuilds/tally/**"
-      - "pkgbuilds/snip/**"
+    inputs:
+      channel:
+        description: "Repository to publish to. Stable normally gets a tested beta from promote-repo.yml instead."
+        type: choice
+        options: [beta, stable]
+        default: beta
+
+concurrency:
+  group: package-repo
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: inputs.channel != 'stable' || github.ref == 'refs/heads/master'
     strategy:
       fail-fast: false
       matrix:
@@ -193,11 +190,12 @@ jobs:
           merge-multiple: true
           path: assets
 
-      - name: Publish package-repo release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           # No checkout step in this job, so gh cannot detect the repo.
           GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.channel == 'stable' && 'package-repo' || 'package-repo-beta' }}
         run: |
           set -euo pipefail
           cd assets
@@ -205,8 +203,8 @@ jobs:
           rm -f SHA256SUMS.*
           # Recreate the release each publish so target_commitish tracks the
           # commit; the tsuchi sync uses it to detect new snapshots.
-          gh release delete package-repo --yes --cleanup-tag 2>/dev/null || true
-          gh release create package-repo --prerelease \
+          gh release delete "$RELEASE" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$RELEASE" --prerelease \
             --target "${{ github.sha }}" \
-            --title "Collie package repo" --notes "Rolling snapshot consumed by the tsuchi sync."
-          gh release upload package-repo repo-*.tar.gz SHA256SUMS
+            --title "Collie packages (${{ inputs.channel }})" --notes "Rolling snapshot consumed by the tsuchi sync."
+          gh release upload "$RELEASE" repo-*.tar.gz SHA256SUMS
