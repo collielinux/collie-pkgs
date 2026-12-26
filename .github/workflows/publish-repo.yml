@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           tag=$(gh release list --limit 200 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("linux-collie-"))] | max_by(.createdAt).tagName // empty')
+            --jq '[.[] | select(.tagName | test("^linux-collie-[0-9]"))] | max_by(.createdAt).tagName // empty')
           if [[ -z $tag ]]; then
             echo "::warning::linux-collie has no finished build yet; publishing without it"
             exit 0

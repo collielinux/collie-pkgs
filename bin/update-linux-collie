@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""Regenerate pkgbuilds/linux-collie from an omarchy-pkgs checkout.
+"""Regenerate pkgbuilds/linux-collie and pkgbuilds/linux-collie-aarch64 from an
+omarchy-pkgs checkout.
 
 Usage: bin/update-linux-collie <omarchy-pkgs checkout>
 
@@ -8,6 +9,9 @@ name and without Omarchy's module-signing certificate, so nothing Omarchy
 signs is trusted by it. The NVIDIA modules, which Omarchy builds in a second
 recipe and signs at publish time with that certificate, build here instead and
 are signed with the key each kernel build generates and throws away.
+
+linux-collie-aarch64 is the same thing made from linux-omarchy-aarch64. Its
+packages are named linux-collie too, as each architecture has its own repository.
 
 The recipe is never edited by hand: a kernel update is this script plus a
 review of the diff. It stops on anything in the upstream recipes it does not
@@ -23,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "pkgbuilds/linux-collie"
+TARGET_ARM = ROOT / "pkgbuilds/linux-collie-aarch64"
 
 NVIDIA_BUILD = """
   # Against this tree, which holds the Module.symvers the modules link to.
@@ -108,10 +113,91 @@ def substitute(text, pattern, new):
     return text
 
 
-def array(recipe, name):
+def array(recipe, name, arch="x86_64"):
     """A recipe's array as makepkg sees it, brace expansion and all."""
-    script = f'CARCH=x86_64; source ./PKGBUILD; printf "%s\\n" "${{{name}[@]}}"'
+    script = f'CARCH={arch}; source ./PKGBUILD; printf "%s\\n" "${{{name}[@]}}"'
     return subprocess.run(["bash", "-c", script], cwd=recipe, check=True, capture_output=True, text=True).stdout.splitlines()
+
+
+def nvidia_sources(modules, arch):
+    """The NVIDIA version of a modules recipe, and its tarball and patches with their checksums."""
+    version = array(modules, "_nvidiaver", arch)[0]
+    tarball = f"NVIDIA-kernel-module-source-{version}.tar.xz"
+    found = [
+        (Path(source).name, digest)
+        for source, digest in zip(array(modules, "source", arch), array(modules, "b2sums", arch), strict=True)
+        if Path(source).name == tarball or re.fullmatch(r"nvidia-.*\.patch", source)
+    ]
+    if found[0][0] != tarball:
+        sys.exit(f"upstream recipe changed: no {tarball} in {modules.name}")
+    return version, found[0], found[1:]
+
+
+def write(target, kernel, modules, patches, text, config, arch):
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir()
+    (target / ".omarchy").mkdir()
+    shutil.copy(kernel / ".omarchy/package.json", target / ".omarchy/package.json")
+    shutil.copytree(kernel / "keys", target / "keys")
+    for source in array(kernel, "source", arch):
+        if "://" not in source:
+            shutil.copy(kernel / source, target / source)
+    for name in patches:
+        shutil.copy(modules / name, target / name)
+    (target / f"config.{arch}").write_text(config)
+    (target / "PKGBUILD").write_text(text)
+
+    leftover = [line for line in text.splitlines() if "omarchy" in line.lower() and not line.lstrip().startswith("#")]
+    if leftover:
+        sys.exit("still names Omarchy: " + "; ".join(leftover))
+    for name, digest in zip(array(target, "source", arch), array(target, "b2sums", arch), strict=True):
+        if digest != "SKIP" and "://" not in name and hashlib.blake2b((target / name).read_bytes()).hexdigest() != digest:
+            sys.exit(f"{name} does not match its checksum")
+
+
+def aarch64(upstream):
+    kernel = upstream / "linux-omarchy-aarch64"
+    modules = upstream / "linux-omarchy-aarch64-modules"
+    text = (kernel / "PKGBUILD").read_text()
+    config = (kernel / "config.aarch64").read_text()
+    config = replace(config, 'CONFIG_SYSTEM_TRUSTED_KEYS="certs/omarchy-modules.pem"', 'CONFIG_SYSTEM_TRUSTED_KEYS=""')
+    nvidia_version, tarball, patches = nvidia_sources(modules, "aarch64")
+
+    text = substitute(
+        text,
+        r"\A# Maintainer: The Omarchy Authors\n.*?^pkgbase=linux-omarchy-aarch64\n_kernel=linux-omarchy\n",
+        "# Maintainer: Collie\n"
+        "# Written by bin/update-linux-collie from Omarchy's linux-omarchy-aarch64 recipe,\n"
+        "# which was adopted from the Arch Linux linux package. Change the script, not\n"
+        "# this file. The packages are linux-collie, as on x86_64.\n\n"
+        "pkgbase=linux-collie-aarch64\n_kernel=linux-collie\n",
+    )
+    text = substitute(text, r"^(?=pkgdesc=)", f"# In step with nvidia-utils.\n_nvidiaver={nvidia_version}\n_nvidia=NVIDIA-kernel-module-source-$_nvidiaver\n")
+    text = replace(text, "pkgdesc='Omarchy Linux ", "pkgdesc='Collie Linux ")
+    text = replace(text, "url='https://omarchy.org'", "url='https://github.com/collielinux/collie-pkgs'")
+    text = replace(text, "KBUILD_BUILD_HOST=omarchy", "KBUILD_BUILD_HOST=collie")
+    text = replace(text, "  cp ../omarchy-modules.pem certs/omarchy-modules.pem\n", "")
+    text = replace(text, "  # linux-omarchy-n1x is the name this package had.\n", "")
+    text = substitute(text, r"^  conflicts=\(linux-omarchy-n1x\)\n  replaces=\(linux-omarchy-n1x\)\n", "")
+    text = substitute(text, r"^  conflicts=\(linux-omarchy-n1x-headers\)\n  replaces=\(linux-omarchy-n1x-headers\)\n", "")
+
+    extra = ["  # NVIDIA's open kernel modules, built against this kernel for $_kernel-nvidia-open.",
+             "  https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/${_nvidia}.tar.xz",
+             *(f"  {name}" for name, _ in patches)]
+    text = replace(text, ")\nsource_aarch64=(config.aarch64 omarchy-modules.pem)\n", "\n".join(extra) + "\n)\nsource_aarch64=(config.aarch64)\n")
+    # A second checksum of what b2sums already covers.
+    text = substitute(text, r"^sha256sums=\([^)]*\)\n+sha256sums_aarch64=\([^)]*\)\n", "")
+    sums = "".join(f"\n        '{digest}'" for _, digest in [tarball, *patches])
+    text = substitute(text, r"\)\s*b2sums_aarch64=\([^)]*\)", f"{sums})\nb2sums_aarch64=('{hashlib.blake2b(config.encode()).hexdigest()}')")
+
+    text = replace(text, "prepare() {\n  cd $_srcname\n", NVIDIA_PREPARE)
+    text = replace(text, "  local src\n  for src in \"${source[@]}\"; do\n", "  for src in \"${source[@]}\"; do\n")
+    text = replace(text, "    [[ $src = *.patch ]] || continue\n", "    [[ $src = *.patch && $src != nvidia-* ]] || continue\n")
+    text = substitute(text, r"\n+\}\n\n_package\(\) \{\n", NVIDIA_BUILD)
+    text = replace(text, '\npkgname=(\n  "$_kernel"\n  "$_kernel-headers"\n)\n', NVIDIA_PACKAGE.replace("$pkgbase", "$_kernel"))
+    write(TARGET_ARM, kernel, modules, [name for name, _ in patches], text, config, "aarch64")
+    print(f"linux-collie-aarch64 {array(TARGET_ARM, 'pkgver', 'aarch64')[0]}-{array(TARGET_ARM, 'pkgrel', 'aarch64')[0]} with NVIDIA {nvidia_version}")
 
 
 def main():
@@ -126,18 +212,9 @@ def main():
     config = replace(config, 'CONFIG_DEFAULT_HOSTNAME="omarchy"', 'CONFIG_DEFAULT_HOSTNAME="collie"')
     config = replace(config, 'CONFIG_SYSTEM_TRUSTED_KEYS="certs/omarchy-modules.pem"', 'CONFIG_SYSTEM_TRUSTED_KEYS=""')
 
-    module_sources = array(modules, "source")
-    module_sums = array(modules, "b2sums")
-    nvidia_version = array(modules, "_nvidiaver")[0]
-    tarball = f"NVIDIA-kernel-module-source-{nvidia_version}.tar.xz"
-    nvidia = [
-        (Path(source).name, digest)
-        for source, digest in zip(module_sources, module_sums, strict=True)
-        if Path(source).name == tarball or re.fullmatch(r"nvidia-.*\.patch", source)
-    ]
-    if nvidia[0][0] != tarball:
-        sys.exit(f"upstream recipe changed: no {tarball} in linux-omarchy-modules")
-    patches = [name for name, _ in nvidia[1:]]
+    nvidia_version, tarball_sum, nvidia_patches = nvidia_sources(modules, "x86_64")
+    patches = [name for name, _ in nvidia_patches]
+    nvidia = [tarball_sum, *nvidia_patches]
 
     text = replace(
         text,
@@ -169,27 +246,9 @@ def main():
     text = replace(text, "\n}\n\n_package() {\n", NVIDIA_BUILD)
     text = replace(text, '\npkgname=(\n  "$pkgbase"\n  "$pkgbase-headers"\n)\n', NVIDIA_PACKAGE)
 
-    if TARGET.exists():
-        shutil.rmtree(TARGET)
-    TARGET.mkdir()
-    (TARGET / ".omarchy").mkdir()
-    shutil.copy(kernel / ".omarchy/package.json", TARGET / ".omarchy/package.json")
-    shutil.copytree(kernel / "keys", TARGET / "keys")
-    for source in array(kernel, "source"):
-        if "://" not in source:
-            shutil.copy(kernel / source, TARGET / source)
-    for name in patches:
-        shutil.copy(modules / name, TARGET / name)
-    (TARGET / "config.x86_64").write_text(config)
-    (TARGET / "PKGBUILD").write_text(text)
-
-    leftover = [line for line in text.splitlines() if "omarchy" in line.lower() and not line.startswith("#")]
-    if leftover:
-        sys.exit("still names Omarchy: " + "; ".join(leftover))
-    for name, digest in zip(array(TARGET, "source"), array(TARGET, "b2sums"), strict=True):
-        if digest != "SKIP" and "://" not in name and hashlib.blake2b((TARGET / name).read_bytes()).hexdigest() != digest:
-            sys.exit(f"{name} does not match its checksum")
+    write(TARGET, kernel, modules, patches, text, config, "x86_64")
     print(f"linux-collie {array(TARGET, 'pkgver')[0]}-{array(TARGET, 'pkgrel')[0]} with NVIDIA {nvidia_version}")
+    aarch64(upstream)
 
 
 main()

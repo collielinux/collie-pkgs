@@ -1,16 +1,22 @@
 name: Build linux-collie
 
-# Compiles Collie's x86_64 kernel (pkgbuilds/linux-collie) and keeps the signed
+# Compiles Collie's kernel (pkgbuilds/linux-collie, or linux-collie-aarch64 for
+# ARM) on GitHub's free machines and keeps the signed
 # packages in a release named after the version. publish-repo.yml copies the
 # newest of those releases into the package repository, so the kernel compiles
 # once per version rather than on every publish. linux-collie-modal.yml does the
-# same in a third of the time; this is the fallback, run by hand.
+# same for x86_64 in a third of the time.
 
 on:
   workflow_dispatch:
+    inputs:
+      arch:
+        type: choice
+        options: [x86_64, aarch64]
+        default: x86_64
 
 concurrency:
-  group: linux-collie-${{ github.ref }}
+  group: linux-collie-${{ inputs.arch }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +25,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    env:
+      ARCH: ${{ inputs.arch }}
+      RECIPE: ${{ inputs.arch == 'aarch64' && 'linux-collie-aarch64' || 'linux-collie' }}
+      # The ARM image is the one publish-repo.yml builds in.
+      IMAGE: ${{ inputs.arch == 'aarch64' && 'ghcr.io/menci/archlinuxarm@sha256:3e1074c407fc1a57c2a2117af6920c96a7cc906fa6f1f2da8a4a7fd3aa2c2f4e' || 'ghcr.io/archlinux/archlinux:latest' }}
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=$(CARCH=x86_64 bash -c 'source pkgbuilds/linux-collie/PKGBUILD; echo "linux-collie-$pkgver-$pkgrel"')
+          tag=$(CARCH=$ARCH bash -c 'source "pkgbuilds/$RECIPE/PKGBUILD"; echo "$RECIPE-$pkgver-$pkgrel"')
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
           # A published version never changes: a different build needs a new pkgrel.
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -52,17 +63,17 @@ jobs:
         if: steps.version.outputs.build == 'true'
         run: |
           mkdir -p out
-          docker run --rm -v "$PWD:/src" ghcr.io/archlinux/archlinux:latest bash -euo pipefail -c '
+          docker run --rm -e ARCH -e RECIPE -v "$PWD:/src" "$IMAGE" bash -euo pipefail -c '
             pacman -Syyu --disable-sandbox --noconfirm --needed base-devel
             useradd -m builder
-            cp -a /src/pkgbuilds/linux-collie /home/builder/linux-collie
+            cp -a "/src/pkgbuilds/$RECIPE" /home/builder/linux-collie
             chown -R builder:builder /home/builder/linux-collie
             cd /home/builder/linux-collie
-            mapfile -t makedeps < <(CARCH=x86_64; source ./PKGBUILD; printf "%s\n" "${makedepends[@]}")
+            mapfile -t makedeps < <(CARCH=$ARCH; source ./PKGBUILD; printf "%s\n" "${makedepends[@]}")
             pacman -S --disable-sandbox --needed --noconfirm "${makedeps[@]}"
             # Every checksum and signature is checked, against the keys the
             # recipe carries.
-            su builder -c "gpg --batch --import keys/pgp/*.asc && makepkg --noconfirm --nodeps"
+            su builder -c "gpg --batch --import keys/pgp/*.asc && PKGEXT=.pkg.tar.zst makepkg --noconfirm --nodeps"
             cp ./*.pkg.tar.zst /src/out/
           '
 
