@@ -35,7 +35,7 @@ index 6687681..8f14178 100644
      QQmlAbstractUrlInterceptor::DataType type
  ) {
  	auto url = originalUrl;
-+	if (this->scanner.omarchyLoadPatch && type == QQmlAbstractUrlInterceptor::DataType::QmlFile
++	if (this->scanner.collieLoadPatch && type == QQmlAbstractUrlInterceptor::DataType::QmlFile
 +	    && url.isLocalFile())
 +	{
 +		auto path = QFileInfo(url.toLocalFile()).absoluteFilePath();
@@ -101,7 +101,7 @@ index 9f33302..de443ba 100644
  			seenQmldir = true;
 -		} else if (name.at(0).isUpper() && name.endsWith(".qml")) {
 -			auto& entry = entries.emplaceBack();
-+		} else if (name.endsWith(".qml") && (this->omarchyLoadPatch || name.at(0).isUpper())) {
++		} else if (name.endsWith(".qml") && (this->collieLoadPatch || name.at(0).isUpper())) {
 +			if (name.at(0).isUpper()) {
 +				auto& entry = entries.emplaceBack();
  
@@ -136,9 +136,9 @@ index 9f33302..de443ba 100644
  		if (!sourceMasked && inHeader) {
  			if (!singleton && line == "pragma Singleton") {
  				singleton = true;
-+			} else if (isRoot && line == "//@ pragma OmarchyLoadPatch") {
-+				// Qt 6.12 added a QtQuick Color singleton which shadows Omarchy's Color singleton.
-+				this->omarchyLoadPatch = true;
++			} else if (isRoot && line == "//@ pragma CollieLoadPatch") {
++				// Qt 6.12 added a QtQuick Color singleton which shadows Collie's Color singleton.
++				this->collieLoadPatch = true;
  			} else if (line.startsWith("import")) {
  				// we don't care about "import qs" as we always load the root folder
  				if (auto importCursor = line.indexOf(" qs."); importCursor != -1) {
@@ -146,7 +146,7 @@ index 9f33302..de443ba 100644
  			}
  		}
  
-+		if (!sourceMasked && this->omarchyLoadPatch) {
++		if (!sourceMasked && this->collieLoadPatch) {
 +			auto patchedLine =
 +			    QString(rawLine).replace(unversionedQtQuickImport, QStringLiteral("\\1 6.11"));
 +			if (patchedLine != rawLine) {
@@ -175,7 +175,7 @@ index 7d807e1..932c0b0 100644
  	QVector<QString> scannedFiles;
  	QHash<QString, QByteArray> fileHashes;
  	QHash<QString, QString> fileIntercepts;
-+	bool omarchyLoadPatch = false;
++	bool collieLoadPatch = false;
  
  	struct ScanError {
  		QString file;
@@ -196,7 +196,7 @@ index 1edd60c..f2542ae 100644
  				pragmas.stateDir = pragma.sliced(9).trimmed();
  			} else if (pragma.startsWith("CacheDir ")) {
  				pragmas.cacheDir = pragma.sliced(9).trimmed();
-+			} else if (pragma == "OmarchyLoadPatch") {
++			} else if (pragma == "CollieLoadPatch") {
 +				// Applied later by the QML scanner.
  			} else {
  				qWarning() << "Unrecognized pragma" << pragma;

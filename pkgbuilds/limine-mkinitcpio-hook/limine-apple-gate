@@ -7,29 +7,29 @@
 #   limine-apple-gate --not-mac COMMAND...  COMMAND everywhere but a Mac
 #   limine-apple-gate --mac                 succeeds on a Mac only
 #
-# A Mac boots GRUB until Omarchy activates Limine: the gate
-# /var/lib/omarchy/limine.enabled and the /etc/default/limine the activation
-# writes, the same test as omarchy-mac-limine-active. A command that does not
+# A Mac boots GRUB until Collie activates Limine: the gate
+# /var/lib/collie/limine.enabled and the /etc/default/limine the activation
+# writes, the same test as collie-mac-limine-active. A command that does not
 # run reads the targets pacman streams to it and succeeds quietly.
 
-gate=/var/lib/omarchy/limine.enabled
+gate=/var/lib/collie/limine.enabled
 limine_default=/etc/default/limine
 compatible=(/proc/device-tree/compatible /sys/firmware/devicetree/base/compatible)
 
 # Fixtures fake the machine for an unprivileged caller only; as root, which
 # pacman hooks always are, the live system decides.
 if ((EUID != 0)); then
-  gate=${OMARCHY_LIMINE_GATE:-$gate}
-  limine_default=${OMARCHY_LIMINE_DEFAULT:-$limine_default}
-  if [[ -n ${OMARCHY_PROC_ROOT:-}${OMARCHY_SYS_ROOT:-} ]]; then
+  gate=${COLLIE_LIMINE_GATE:-$gate}
+  limine_default=${COLLIE_LIMINE_DEFAULT:-$limine_default}
+  if [[ -n ${COLLIE_PROC_ROOT:-}${COLLIE_SYS_ROOT:-} ]]; then
     compatible=()
-    [[ -z ${OMARCHY_PROC_ROOT:-} ]] || compatible+=("$OMARCHY_PROC_ROOT/device-tree/compatible")
-    [[ -z ${OMARCHY_SYS_ROOT:-} ]] || compatible+=("$OMARCHY_SYS_ROOT/firmware/devicetree/base/compatible")
+    [[ -z ${COLLIE_PROC_ROOT:-} ]] || compatible+=("$COLLIE_PROC_ROOT/device-tree/compatible")
+    [[ -z ${COLLIE_SYS_ROOT:-} ]] || compatible+=("$COLLIE_SYS_ROOT/firmware/devicetree/base/compatible")
   fi
 fi
 
 # m1n1 names every Apple Silicon Mac "apple,<model>" in the root node's
-# NUL-separated compatible list, as omarchy-hw-platform reads it.
+# NUL-separated compatible list, as collie-hw-platform reads it.
 is_mac() {
   local source
   for source in "${compatible[@]}"; do

@@ -3,8 +3,8 @@
 pkgname=disktree-bin
 _name=disktree
 pkgver=0.11.0
-pkgrel=3
-pkgdesc="Disk space treemap for Omarchy: see what fills a disk by kind, mark what should go, and remove it"
+pkgrel=4
+pkgdesc="Disk space treemap for Collie: see what fills a disk by kind, mark what should go, and remove it"
 arch=('x86_64' 'aarch64')
 url="https://github.com/tobi/disktree"
 license=('MIT')
