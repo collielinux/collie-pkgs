@@ -11,7 +11,7 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-desktop'
 _tag=''
-_commit=6ee25c57a4f01da8803147b9221026c9ff773b1f
+_commit=756ddafc860c7e794f8fe43047edb3f11cc4d720
 pkgver=1.0.0
 pkgrel=16
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands'
