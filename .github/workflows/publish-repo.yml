@@ -110,7 +110,8 @@ jobs:
                 case "$pkg" in
                   collie-desktop*|collie-settings*) deps="makedepends" ;;
                   # Their recipes run the packages own tests, which need these.
-                  collie-mac*|owe) deps="makedepends\|checkdepends" ;;
+                  collie-mac*) deps="makedepends\|checkdepends" ;;
+                  owe) deps="makedepends\|checkdepends\|depends" ;;
                 esac
                 makedeps=$(su builder -c "cd /repo/pkgbuilds/$pkg && makepkg --printsrcinfo" 2>/dev/null \
                   | sed -n "s/^[[:space:]]*\($deps\) = //p" | tr " " "\n" \
