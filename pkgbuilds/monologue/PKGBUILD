@@ -2,7 +2,7 @@
 
 pkgname=monologue
 pkgver=0.4.1
-pkgrel=2
+pkgrel=3
 pkgdesc='A simple, theme-synced webcam recorder for Collie'
 arch=('x86_64' 'aarch64')
 url='https://github.com/omacom/monologue'
@@ -25,6 +25,13 @@ depends=(
 makedepends=('cmake' 'gcc' 'make' 'pkgconf')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('c94c67125c299ccf1bfcbc4374ddbc2882b8ac117f913344ad40543bf9ce7fd1')
+
+# Follow Collie's theme and language, which are where Omarchy keeps its own.
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+  grep -rIil omarchy src tests | xargs sed -i -E \
+    's/\b([Aa])n Omarchy/\1 Collie/g; s/OMARCHY/COLLIE/g; s/Omarchy/Collie/g; s/omarchy/collie/g'
+}
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
