@@ -2,11 +2,13 @@
 
 pkgname=collie-keyring
 pkgver=20261225
-pkgrel=1
+pkgrel=2
 pkgdesc="Collie keyring"
 arch=('any')
 url="https://github.com/collielinux/collie-pkgs"
 license=('GPL-3.0-or-later')
+# Collie's repository was signed with Omarchy's key before it had its own.
+replaces=('omarchy-keyring')
 install=$pkgname.install
 source=("collie.gpg"
         "collie-revoked"

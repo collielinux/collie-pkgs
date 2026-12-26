@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-desktop'
 _tag=''
-_commit=701a00618d7513bdc46af7e81166daf7bd497ed1
+_commit=7cb9fef730ca1a8248699381ded9eca19d1d72fc
 pkgver=1.0.0
-pkgrel=14
+pkgrel=15
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -28,10 +28,7 @@ conflicts=('collie-desktop-dev' 'omarchy' 'omarchy-dev')
 # pacstraps the full default install set from install/collie-base.packages.
 depends=(
   # Repository keys
-  'omarchy-keyring'
   'collie-keyring'
-  # The theme intro videos ship on their own, so this package stays small.
-  'omarchy-themes-intros'
   # Exact-version pin: collie-settings-dev `provides=collie-settings`
   # (unversioned), and an unversioned dependency here would let the dev
   # package satisfy it, leaving a mixed dev/stable install. A versioned
@@ -58,7 +55,7 @@ depends=(
   'jq'
   'git'
   'perl' # /usr/bin/collie-shell invokes perl directly
-  'omarchy-speedtest' # collie-network-speedtest runs its client
+  'python' # collie-network-speedtest among others
 
   # Update availability checks (checkupdates from pacman-contrib uses fakeroot)
   'fakeroot'
@@ -175,9 +172,6 @@ package() {
 
   # Theme bundles for theme switching.
   cp -a themes "$pkgdir/usr/share/collie/"
-  # Their intro videos ship from omarchy-themes-intros, into these same
-  # directories, so they are not downloaded again with every rebuild.
-  rm -rf "$pkgdir"/usr/share/collie/themes/*/backgrounds/intros
 
   # Versioned migrations runner reads from this tree.
   cp -a migrations "$pkgdir/usr/share/collie/"

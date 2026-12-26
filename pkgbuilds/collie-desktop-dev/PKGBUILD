@@ -1,13 +1,13 @@
 # Maintainer: Collie
 pkgname='collie-desktop-dev'
-pkgver=1.0.0.r7722.g701a006
+pkgver=1.0.0.r7724.g7cb9fef
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=701a00618d7513bdc46af7e81166daf7bd497ed1
+_commit=7cb9fef730ca1a8248699381ded9eca19d1d72fc
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands (main branch tip)'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -22,7 +22,6 @@ conflicts=('collie-desktop' 'omarchy' 'omarchy-dev')
 # pacstraps the full default install set from install/collie-base.packages.
 depends=(
   # Repository keys
-  'omarchy-keyring'
   'collie-keyring'
   'collie-settings-dev'
 
@@ -45,7 +44,7 @@ depends=(
   'jq'
   'git'
   'perl' # /usr/bin/collie-shell invokes perl directly
-  'omarchy-speedtest' # collie-network-speedtest runs its client
+  'python' # collie-network-speedtest among others
 
   # Update availability checks (checkupdates from pacman-contrib uses fakeroot)
   'fakeroot'
@@ -105,8 +104,6 @@ package() {
   # here, not above: makepkg checks only the top-level depends before
   # building, against a repository that may not publish that settings yet.
   depends+=('collie-security-functions')
-  # The theme intro videos ship on their own, so this package stays small.
-  depends+=('omarchy-themes-intros')
 
   cd "$srcdir/collie"
 
@@ -146,9 +143,6 @@ package() {
 
   # Theme bundles for theme switching.
   cp -a themes "$pkgdir/usr/share/collie/"
-  # Their intro videos ship from omarchy-themes-intros, into these same
-  # directories, so they are not downloaded again with every rebuild.
-  rm -rf "$pkgdir"/usr/share/collie/themes/*/backgrounds/intros
 
   # Versioned migrations runner reads from this tree.
   cp -a migrations "$pkgdir/usr/share/collie/"
