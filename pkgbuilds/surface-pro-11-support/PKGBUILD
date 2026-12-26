@@ -135,6 +135,6 @@ package() {
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE.audioreach-topology"
   install -Dm644 /usr/share/licenses/alsa-ucm-conf/LICENSE \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE.alsa-ucm-conf"
-  install -Dm644 /usr/share/licenses/linux-firmware-atheros/LICENSE.QualcommAtheros_ath10k \
-    "$pkgdir/usr/share/licenses/$pkgname/LICENSE.QualcommAtheros_ath10k"
+  install -Dm644 /usr/share/licenses/linux-firmware-atheros/LICENSE.QualcommAtheros-ath10k \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE.QualcommAtheros-ath10k"
 }
