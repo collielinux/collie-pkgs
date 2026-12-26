@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-settings'
 _tag=''
-_commit='e39283d001aaffa2d3e19a085cfdb85461799dd3'
+_commit='51e99c51e33f3eb791a6e13cf3f2dc3d0c89ebc0'
 pkgver=1.0.0
-pkgrel=6
+pkgrel=7
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
