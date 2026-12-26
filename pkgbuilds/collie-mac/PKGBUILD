@@ -4,7 +4,7 @@
 pkgname=collie-mac
 # pkgver matches collie-mac/version at _commit. Bump pkgrel to re-pin or
 # rebuild the same add-on version; reset it to 1 when pkgver increases.
-pkgver=0.2.4
+pkgver=0.2.14
 pkgrel=1
 pkgdesc='Apple Silicon configuration and support services for Collie'
 arch=('aarch64')
@@ -16,11 +16,11 @@ conflicts=('collie-platform' 'omarchy-mac')
 url='https://github.com/collielinux/collie-silicon-pkgs'
 license=('MIT')
 makedepends=('git' 'findutils')
-checkdepends=('diffutils' 'python' 'systemd')
+checkdepends=('diffutils' 'lua' 'python' 'systemd')
 # An exact collie-silicon-pkgs main commit, never a branch.
-_commit=d6f693e5e441228f4ee99b0a5d48e1e48f7de513
+_commit=60e3ed7791463cd1f578a25108a88250569658f2
 source=("collie-silicon-pkgs::git+https://github.com/collielinux/collie-silicon-pkgs.git#commit=${_commit}")
-sha256sums=('6cf4e2f49684cbe87b062d00aea2395d63627f0c259a01f680db28c17feda08d')
+sha256sums=('47ffc4046a2e75593094eaefa34f0c78e74233ff7ccf68b560e61c08745412f2')
 
 prepare() {
   # Tests and staging must not be able to read the other package's tree.
@@ -38,14 +38,22 @@ package() {
   # Runtime-only: the builder does not need the Collie desktop to stage or
   # test the add-on. What every Mac needs comes from here, so an image's first
   # boot has it offline and no owner can remove it: the speaker stack (whose
-  # speakersafetyd unit this package presets), audio routing, the GPU's Vulkan
-  # driver and the keyring of the Asahi repository the platform root names.
-  # The runtime's Apple package list keeps the removable defaults (video
-  # decode, wf-recorder, widevine, asahi-bless).
+  # speakersafetyd unit this package presets), audio routing and the GPU's OpenGL,
+  # Vulkan and OpenCL drivers. The runtime's Apple package list keeps the removable
+  # defaults (video decode, wf-recorder, widevine, aurora-bless).
+  #
+  # The GPU drivers are named, with a minimum build: the 7.3 kernel calls its
+  # GPU driver "aurora", which only aurora_dri.so opens, so a Mac left on stock
+  # mesa and vulkan-asahi boots to a black screen. Naming them swaps the stock
+  # packages through their conflicts, on Macs only.
   depends=('collie-desktop' 'bash' 'coreutils' 'diffutils' 'grep' 'sed' 'gawk' 'systemd' 'pciutils' 'kmod'
            'mkinitcpio' 'networkmanager' 'iwd' 'python' 'pipewire' 'pipewire-pulse' 'libpulse' 'wireplumber'
-           'asahi-audio' 'speakersafetyd' 'alsa-ucm-conf-asahi' 'rtkit' 'pipewire-alsa'
-           'vulkan-asahi' 'asahi-alarm-keyring')
+           'asahi-audio' 'speakersafetyd' 'alsa-ucm-conf-asahi' 'alsa-utils' 'rtkit' 'pipewire-alsa'
+           'mesa-aurora>=1:26.3.0_devel.20261120.232519.fb3b11e121c'
+           'vulkan-aurora>=1:26.3.0_devel.20261120.232519.fb3b11e121c'
+           'opencl-aurora'
+           'aurora-touchid-rearm'
+           'tiny-dfr')
 
   "$srcdir/addon/install" "$pkgdir"
   install -Dm644 "$srcdir/addon/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"

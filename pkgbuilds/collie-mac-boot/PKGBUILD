@@ -12,14 +12,15 @@ groups=('omarchy-platform-apple-silicon')
 url='https://github.com/collielinux/collie-silicon-pkgs'
 license=('MIT')
 makedepends=('git')
-# The device tree overlay tests run dtc, fdtoverlay and fdtget.
-checkdepends=('dtc')
+# The device tree overlay tests run dtc, fdtoverlay and fdtget; the Plymouth
+# progress test executes the addendum callbacks under node.
+checkdepends=('dtc' 'nodejs')
 conflicts=('omarchy-mac-boot')
 install=collie-mac-boot.install
 # An exact collie-silicon-pkgs main commit, never a branch.
-_commit=d6f693e5e441228f4ee99b0a5d48e1e48f7de513
+_commit=60e3ed7791463cd1f578a25108a88250569658f2
 source=("collie-silicon-pkgs::git+https://github.com/collielinux/collie-silicon-pkgs.git#commit=${_commit}")
-sha256sums=('6cf4e2f49684cbe87b062d00aea2395d63627f0c259a01f680db28c17feda08d')
+sha256sums=('47ffc4046a2e75593094eaefa34f0c78e74233ff7ccf68b560e61c08745412f2')
 
 prepare() {
   # Tests and staging must not be able to read the other package's tree.
@@ -38,10 +39,9 @@ package() {
   # desktop. 1.39.0-2 is the first limine-mkinitcpio-hook that leaves a Mac's
   # /boot to mkinitcpio until Limine is activated. update-m1n1 builds stage 2
   # from m1n1 and U-Boot, so neither can be removed; m1n1 is the virtual name,
-  # leaving its provider (m1n1-aurora) to the image, as the kernel is. First
-  # boot populates the Asahi repository's keyring.
-  depends=('collie-desktop' 'limine' 'limine-mkinitcpio-hook>=1.39.0-2' 'limine-snapper-sync' 'asahi-scripts'
-           'm1n1' 'uboot-asahi' 'asahi-alarm-keyring'
+  # leaving its provider (m1n1-aurora) to the image, as the kernel is.
+  depends=('collie-desktop' 'limine' 'limine-mkinitcpio-hook>=1.39.0-2' 'limine-snapper-sync' 'aurora-scripts>=20260127.1'
+           'm1n1' 'uboot-asahi'
            'bash' 'binutils' 'btrfs-progs' 'coreutils' 'cpio' 'cryptsetup' 'diffutils' 'gawk' 'gnupg' 'grep'
            'gum' 'gzip' 'kbd' 'mkinitcpio' 'sed' 'systemd' 'util-linux')
 
