@@ -7,8 +7,12 @@ pkgdesc="Collie keyring"
 arch=('any')
 url="https://github.com/collielinux/collie-pkgs"
 license=('GPL-3.0-or-later')
-# Collie's repository was signed with Omarchy's key before it had its own.
-replaces=('omarchy-keyring')
+# Collie took these from Omarchy's repository before it had its own. They go in
+# the update that brings this package, because it is on every machine and has no
+# -dev twin that would also claim them. The intros must go in that same update:
+# collie-desktop now ships their files.
+replaces=('omarchy-keyring' 'omarchy-speedtest' 'omarchy-themes-intros')
+conflicts=('omarchy-keyring' 'omarchy-speedtest' 'omarchy-themes-intros')
 install=$pkgname.install
 source=("collie.gpg"
         "collie-revoked"
