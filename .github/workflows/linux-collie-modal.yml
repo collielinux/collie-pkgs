@@ -1,18 +1,19 @@
 name: Build linux-collie on Modal
 
 # The same kernel as linux-collie.yml, compiled on a rented 32-core machine. It
-# costs credits, so it runs when this file changes or when someone starts it.
+# costs credits, so it runs only when someone starts it.
 # Modal only compiles; signing and the release stay here.
 
 on:
   workflow_dispatch:
-  push:
-    branches: ["agent/**"]
-    paths:
-      - ".github/workflows/linux-collie-modal.yml"
+    inputs:
+      arch:
+        type: choice
+        options: [x86_64, aarch64]
+        default: x86_64
 
 concurrency:
-  group: linux-collie-modal
+  group: linux-collie-modal-${{ inputs.arch }}
 
 permissions:
   contents: write
@@ -21,6 +22,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    env:
+      ARCH: ${{ inputs.arch }}
+      RECIPE: ${{ inputs.arch == 'aarch64' && 'linux-collie-aarch64' || 'linux-collie' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=$(CARCH=x86_64 bash -c 'source pkgbuilds/linux-collie/PKGBUILD; echo "linux-collie-$pkgver-$pkgrel"')
+          tag=$(CARCH=$ARCH bash -c 'source "pkgbuilds/$RECIPE/PKGBUILD"; echo "$RECIPE-$pkgver-$pkgrel"')
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
           # A published version never changes: a different build needs a new pkgrel.
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -54,13 +58,15 @@ jobs:
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
           pip install --quiet modal==1.7.1
-          python .github/scripts/linux_collie_modal.py build out
+          # A tiny package first: a machine that cannot build costs cents.
+          python .github/scripts/linux_collie_modal.py check check-out "$ARCH"
+          python .github/scripts/linux_collie_modal.py build out "$ARCH"
 
       # Kept before signing, so a failure later on does not cost another build.
       - uses: actions/upload-artifact@v4
         if: steps.version.outputs.build == 'true'
         with:
-          name: linux-collie
+          name: ${{ env.RECIPE }}
           path: out/
           compression-level: 0
           retention-days: 7
