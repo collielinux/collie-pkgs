@@ -1,28 +1,43 @@
-# Maintainer: Ryan Hughes <ryan@omarchy.org>
-pkgname='omarchy-dev'
-pkgver=4.0.0.r7608.g14abc07
-pkgrel=1
-# Pinned by the upstream watch in .collie/package.json (bin/sync-upstream):
-# every quattro tip becomes a commit pin here, so the package is versioned,
-# checksummed and built exactly like a release, just more often. The r-number
-# is the branch's total commit count, not the distance from the last tag: the
-# published history used the total, and pacman must never see it go down.
-_commit=14abc0762ce38547d1912061969df58962f6f10a
-pkgdesc='Beautiful, modern, and opinionated Arch Linux by DHH (quattro branch tip)'
+# Maintainer: Collie
+# Release versioning convention (do not "fix" this; enforced by bin/collie-pkgs release):
+#  - Pre-releases use the ATTACHED form pkgver=X.Y.ZrcN — NO separator. pacman's
+#    vercmp orders 4.0.0rc1 < 4.0.0rc2 < 4.0.0, but 4.0.0.rc1 and 4.0.0_rc1
+#    both sort AFTER 4.0.0 and would strand users on the pre-release.
+#  - pkgrel resets to 1 whenever pkgver changes; bump pkgrel alone only to
+#    repackage the same source.
+#  - epoch is a manual escape hatch decided by a human; tooling never sets it.
+#  - _commit is the single source of truth for what gets built. _tag is
+#    provenance only (empty when cut from a bare commit). collie and
+#    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
+pkgname='collie-desktop'
+_tag=''
+_commit='5aa1601db9ab1d51eae025483fa3284836c6b8b4'
+pkgver=1.0.0
+pkgrel=2
+pkgdesc='Collie desktop: Niri, the Collie shell and its commands'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
 # and makepkg only honours arch-suffixed arrays on arch-specific packages.
 arch=('x86_64' 'aarch64')
 url='https://github.com/collielinux/collie'
 license=('MIT')
+# Packages built for Omarchy ask for its runtime by name; this one stands in.
 provides=('omarchy')
-conflicts=('omarchy')
+conflicts=('collie-desktop-dev' 'omarchy' 'omarchy-dev')
 # Hard depends: only packages whose removal would brick the desktop. The ISO
 # pacstraps the full default install set from install/collie-base.packages.
 depends=(
-  # Omarchy meta
+  # Repository keys
   'omarchy-keyring'
-  'omarchy-settings-dev'
+  'collie-keyring'
+  # The theme intro videos ship on their own, so this package stays small.
+  'omarchy-themes-intros'
+  # Exact-version pin: collie-settings-dev `provides=collie-settings`
+  # (unversioned), and an unversioned dependency here would let the dev
+  # package satisfy it, leaving a mixed dev/stable install. A versioned
+  # dependency can only be satisfied by the real collie-settings built
+  # from the same _commit, and forces the pair to upgrade together.
+  "collie-settings=${pkgver}"
 
   # Wayland / Niri core
   'niri'
@@ -53,10 +68,10 @@ depends=(
   'ttf-jetbrains-mono-nerd-basic'
 )
 
-# Bootloader stack. Lives here rather than on omarchy-settings because
-# omarchy-settings is also installed into the live ISO env (for plymouth
+# Bootloader stack. Lives here rather than on collie-settings because
+# collie-settings is also installed into the live ISO env (for plymouth
 # / /etc/skel seeding), where the limine-mkinitcpio-hook would fail with
-# 'Cannot detect an ESP path' inside the chroot. The omarchy-settings
+# 'Cannot detect an ESP path' inside the chroot. The collie-settings
 # config drop-ins under /etc/mkinitcpio.conf.d/, /etc/limine-entry-tool.d/,
 # and /etc/snapper/config-templates/ only do anything when these are
 # installed alongside.
@@ -80,14 +95,14 @@ makedepends=(
   'git'
 )
 
-# Source: the pinned quattro commit. Set COLLIE_SRC=/path/to/checkout to
-# build from a local source tree instead (mirrors omarchy-zsh/omarchy-fish DX);
-# the arrays are emptied below so nothing is downloaded in that case.
-source=("collie::git+https://github.com/collielinux/collie.git#commit=${_commit}")
-sha256sums=('c26058a026bdb0614505e966c1c54d7bd50ac462f72085002a222ddc29358dd3')
+# Source: the pinned release commit; set COLLIE_SRC=/path/to/checkout to
+# build from a local source tree instead (mirrors omarchy-zsh/omarchy-fish DX).
 if [[ -n "${COLLIE_SRC:-}" ]]; then
   source=()
   sha256sums=()
+else
+  source=("collie::git+https://github.com/collielinux/collie.git#commit=${_commit}")
+  sha256sums=('ae289f75e924ea9199b33df7668aab1c2720b28b6fc38511824e8ea9d7535e67')
 fi
 
 prepare() {
@@ -99,17 +114,29 @@ prepare() {
 }
 
 package() {
-  # collie-update cannot start without the library settings now ships. Set
-  # here, not above: makepkg checks only the top-level depends before
-  # building, against a repository that may not publish that settings yet.
-  depends+=('omarchy-security-functions')
-  # The theme intro videos ship on their own, so this package stays small.
-  depends+=('omarchy-themes-intros')
-
   cd "$srcdir/collie"
 
+  # The commit this was built from; the Mac image records and checks it. A
+  # COLLIE_SRC tree without its own .git has none to name.
+  local revision
+  if revision=$(git --git-dir=.git rev-parse HEAD 2>/dev/null); then
+    printf '%s\n' "$revision" | install -Dm644 /dev/stdin "$pkgdir/usr/share/doc/collie-desktop/source-revision"
+  fi
+
+  # Sources with the grant revocation hook move the temporary passwordless
+  # sudo command and its library to collie-settings. Conditional until no
+  # pinned source predates them.
+  local settings_owns_sudo_grants=0
+  if [[ -f default/libalpm/hooks/05-collie-passwordless-revoke.hook ]]; then
+    settings_owns_sudo_grants=1
+    # collie-update cannot start without the library settings now ships. Set
+    # here, not above: makepkg checks only the top-level depends before
+    # building, against a repository that may not publish that settings yet.
+    depends+=('collie-security-functions')
+  fi
+
   # Runtime binaries — ship everything in bin/ except the debug helpers
-  # that ship from omarchy-settings (needed before collie is installed,
+  # that ship from collie-settings (needed before collie is installed,
   # e.g. on the ISO live env), and the sudo grant helpers settings owns.
   install -d "$pkgdir/usr/bin" "$pkgdir/usr/share/collie/bin"
   for bin in bin/*; do
@@ -117,8 +144,13 @@ package() {
     local base
     base=$(basename "$bin")
     case "$base" in
-      collie-debug|collie-debug-idle|collie-upload-log|collie-sudo-passwordless|collie-security-functions)
+      collie-debug|collie-debug-idle|collie-upload-log)
         continue
+        ;;
+      collie-sudo-passwordless|collie-security-functions)
+        if (( settings_owns_sudo_grants )); then
+          continue
+        fi
         ;;
     esac
     install -Dm755 "$bin" "$pkgdir/usr/bin/$base"
@@ -127,10 +159,9 @@ package() {
 
   install -d "$pkgdir/usr/share/collie"
 
-  # Guard direct pacman upgrades from bypassing the Omarchy update pipeline.
+  # Guard direct pacman upgrades from bypassing the Collie update pipeline.
   # Ship hooks with their Exec targets so package skew cannot leave a broken
-  # hook pointing at a missing binary. Niri keeps its last valid config on a
-  # failed reload, so it needs no pause/resume pair.
+  # hook pointing at a missing binary.
   install -Dm644 default/libalpm/hooks/00-collie-update-guard.hook "$pkgdir/usr/share/libalpm/hooks/00-collie-update-guard.hook"
   # Sources with per-person blocked apps re-deny them after every transaction,
   # since an upgrade replaces a program and its ACL with it.

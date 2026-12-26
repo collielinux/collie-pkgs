@@ -1,14 +1,14 @@
-# Maintainer: Ryan Hughes <ryan@omarchy.org>
-pkgname='omarchy-settings-dev'
-pkgver=4.0.0.r7608.g14abc07
+# Maintainer: Collie
+pkgname='collie-settings-dev'
+pkgver=1.0.0.r7676.g5aa1601
 pkgrel=1
-# Pinned by the upstream watch in .collie/package.json (bin/sync-upstream):
-# every quattro tip becomes a commit pin here, so the package is versioned,
+# Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
+# every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=14abc0762ce38547d1912061969df58962f6f10a
-pkgdesc='Omarchy user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (quattro branch tip)'
+_commit=5aa1601db9ab1d51eae025483fa3284836c6b8b4
+pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (main branch tip)'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
 # x86_64 memory stack and are left out of the aarch64 package (see package()).
@@ -21,8 +21,8 @@ pkgdesc='Omarchy user defaults, /etc/skel content, fonts, plymouth theme, and su
 arch=('x86_64' 'aarch64')
 url='https://github.com/collielinux/collie'
 license=('MIT')
-provides=('omarchy-settings' 'omarchy-security-functions')
-conflicts=('omarchy-settings')
+provides=('collie-settings' 'collie-security-functions')
+conflicts=('collie-settings' 'omarchy-settings' 'omarchy-settings-dev')
 
 # `/etc/default/limine` is intentionally NOT owned by this package. The ISO
 # orchestrator generates it at install time from the resolved target boot
@@ -98,7 +98,7 @@ if [[ $CARCH == x86_64 ]]; then
 fi
 
 optdepends=(
-  'omarchy-dev: Full Omarchy desktop (quattro branch tip)'
+  'collie-desktop-dev: Full Collie desktop (main branch tip)'
   'inxi: System information for collie-debug'
   'fastfetch: System information for collie-upload-log'
 )
@@ -110,11 +110,11 @@ optdepends_x86_64=(
   'snapper: Used with the shipped /etc/snapper/config-templates/collie template'
 )
 
-install='omarchy-settings-dev.install'
+install='collie-settings-dev.install'
 
 # Live config files the package can't own outright (the path is owned by an
 # upstream Arch package): ship them at /usr/share/collie/etc-overrides/ and
-# cp -f into place from post_install. See omarchy-settings-dev.install.
+# cp -f into place from post_install. See collie-settings-dev.install.
 _etc_override_paths=(
   'etc/security/faillock.conf'
   'etc/nsswitch.conf'
@@ -123,11 +123,11 @@ _etc_override_paths=(
   'etc/plymouth/plymouthd.conf'
 )
 
-# Source: the pinned quattro commit. Set COLLIE_SRC=/path/to/checkout to
+# Source: the pinned main commit. Set COLLIE_SRC=/path/to/checkout to
 # build from a local source tree instead (mirrors omarchy-zsh/omarchy-fish DX);
 # the arrays are emptied below so nothing is downloaded in that case.
 source=("collie::git+https://github.com/collielinux/collie.git#commit=${_commit}")
-sha256sums=('c26058a026bdb0614505e966c1c54d7bd50ac462f72085002a222ddc29358dd3')
+sha256sums=('ae289f75e924ea9199b33df7668aab1c2720b28b6fc38511824e8ea9d7535e67')
 if [[ -n "${COLLIE_SRC:-}" ]]; then
   source=()
   sha256sums=()
@@ -253,7 +253,7 @@ package() {
     install -Dm644 default/systemd/zram-generator.conf.d/90-collie.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/90-collie.conf"
   fi
   install -Dm644 default/systemd/system/plocate-updatedb.service.d/10-collie.conf "$pkgdir/usr/lib/systemd/system/plocate-updatedb.service.d/10-collie.conf"
-  # Omarchy's time servers (ntp.omarchy.org) in place of systemd's built-in
+  # Collie's time servers in place of systemd's built-in
   # Arch pool, on both architectures. Conditional until the pinned source
   # carries the drop-in.
   if [[ -f default/systemd/timesyncd.conf.d/10-collie.conf ]]; then
@@ -314,7 +314,7 @@ package() {
       fi
     done
     # Whatever the layout, a Mac's asahi line must come through the shipped
-    # files, and a stock line must not: that is where Omarchy's hooks come from.
+    # files, and a stock line must not: that is where Collie's hooks come from.
     local mac_line='base udev block asahi encrypt filesystems fsck' stock_line='base udev block filesystems fsck'
     local mac_hooks stock_hooks
     if ! mac_hooks=$(_collie_settings_hooks_after "$mac_line" "${hooks_confs[@]}") ||
@@ -360,10 +360,10 @@ ID=collie
 ID_LIKE=arch
 BUILD_ID="$pkgver"
 VERSION_ID="$pkgver"
-ANSI_COLOR="38;2;158;206;106"
+ANSI_COLOR="38;2;243;141;112"
 HOME_URL="https://github.com/collielinux/collie"
-DOCUMENTATION_URL="https://learn.omacom.io/2/the-omarchy-manual"
-SUPPORT_URL="https://discord.gg/tXFUdasqhY"
+DOCUMENTATION_URL="https://github.com/collielinux/collie#readme"
+SUPPORT_URL="https://github.com/collielinux/collie/issues"
 BUG_REPORT_URL="https://github.com/collielinux/collie/issues"
 LOGO=collie
 EOF
@@ -398,7 +398,7 @@ EOF
 
   # Package-owned application icons in standard freedesktop hicolor paths.
   # Desktop files and generated webapp/TUI launchers reference these by icon
-  # name, so user setup no longer needs to copy static Omarchy icons into
+  # name, so user setup no longer needs to copy static Collie icons into
   # ~/.local/share.
   if [[ -d applications/icons ]] && compgen -G 'applications/icons/*' >/dev/null; then
     install -d "$pkgdir/usr/share/icons/hicolor/256x256/apps"
@@ -425,7 +425,7 @@ EOF
 
   # default/** ships to /usr/share/collie/default/. The Snapper template is
   # additionally installed to /etc/snapper/config-templates/ for the standard
-  # Snapper template location; Omarchy target setup copies the default into the
+  # Snapper template location; Collie target setup copies the default into the
   # live root config.
   install -d "$pkgdir/usr/share/collie/default"
   cp -a default/. "$pkgdir/usr/share/collie/default/"

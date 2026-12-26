@@ -1,7 +1,7 @@
 # Maintainer: Collie
 
 pkgname=collie-keyring
-pkgver=20261107
+pkgver=20261225
 pkgrel=1
 pkgdesc="Collie keyring"
 arch=('any')
@@ -14,8 +14,8 @@ source=("collie.gpg"
         "$install")
 
 sha256sums=('d7bfece62e7008b52b7bc50c37c7c48af68c0ffa7d49c23ca1b6ee085024c604'
-            '65f3918cc9ac195a4a87c61f28d357454eb7c332df53815ed8ad7ee6fe034acc'
-            '0129acf886c8c28b78df7b5f2cf9bdcc69748d2139f578675ea3767df8de6e87'
+            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+            '8c37619f96439ad6581ea379b88ac459cae37ec7c36ea2e0bdbffabac25d5a0a'
             '61eac8eb1dcbe3c886dbc07ae0045ff64a91a6b72a7507b0b559fdb1584cc983')
 
 package() {

@@ -333,7 +333,7 @@ test('only same-repository sync branches queue behind an in-flight build', () =>
   assert.equal(cancels('collielinux/collie-pkgs', 'auto/sync-upstream'), false);
   assert.equal(cancels('collielinux/collie-pkgs', 'auto/sync-upstream-ttfx'), false);
   assert.equal(cancels('collielinux/collie-pkgs', 'auto/sync-rebuilds'), false);
-  assert.equal(cancels('collielinux/collie-pkgs', 'auto/track-branches-omarchy-dev-omarchy-settings-dev'), false);
+  assert.equal(cancels('collielinux/collie-pkgs', 'auto/track-branches-collie-desktop-dev-collie-settings-dev'), false);
   assert.equal(cancels('collielinux/collie-pkgs', 'ttfx/fix'), true);
   assert.equal(cancels('someone/omarchy-pkgs', 'auto/sync-upstream'), true);
   assert.equal(cancels(undefined, ''), true); // workflow_dispatch
@@ -400,20 +400,20 @@ test('package PRs split per package and keep branch siblings together', () => {
       writeFileSync(join(pkg, '.omarchy/package.json'), JSON.stringify({ upstream: { watch } }));
     };
     const branch = { git_branch: 'https://github.com/omacom/omarchy.git', branch: 'quattro' };
-    write('omarchy-dev', branch);
-    write('omarchy-settings-dev', branch);
+    write('collie-desktop-dev', branch);
+    write('collie-settings-dev', branch);
     write('colliesnap-git', { git_branch: 'https://github.com/collielinux/colliesnap.git', branch: 'main' });
     write('zed', { github: 'zed-industries/zed' });
     write('untouched', { github: 'x/y' });
     git('add', '.');
     git('commit', '-qm', 'base');
-    for (const name of ['omarchy-dev', 'omarchy-settings-dev', 'colliesnap-git', 'zed']) {
+    for (const name of ['collie-desktop-dev', 'collie-settings-dev', 'colliesnap-git', 'zed']) {
       writeFileSync(join(dir, 'pkgbuilds', name, 'PKGBUILD'), `pkgname=${name}\npkgver=2\npkgrel=1\n`);
     }
     const patch = join(dir, 'pins.patch');
     const groups = JSON.parse(execFileSync(groupsScript, ['auto/track-branches', patch], { cwd: dir, encoding: 'utf8' }));
     assert.deepEqual(groups, [
-      { branch: 'auto/track-branches-omarchy-dev-omarchy-settings-dev', packages: 'omarchy-dev omarchy-settings-dev' },
+      { branch: 'auto/track-branches-collie-desktop-dev-collie-settings-dev', packages: 'collie-desktop-dev collie-settings-dev' },
       { branch: 'auto/track-branches-colliesnap-git', packages: 'colliesnap-git' },
       { branch: 'auto/track-branches-zed', packages: 'zed' },
     ]);
@@ -477,7 +477,7 @@ test('auto-merge skips drafts and closed PRs, and arms every bot lane', () => {
   assert.equal(check(mergeable({ draft: true })), false);
   assert.equal(check(mergeable({ state: 'closed' })), false);
   // The bot lanes already enable their own auto-merge; agreeing is harmless.
-  for (const ref of ['auto/sync-upstream-zed', 'auto/sync-rebuilds-walker', 'auto/track-branches-omarchy-dev-omarchy-settings-dev']) {
+  for (const ref of ['auto/sync-upstream-zed', 'auto/sync-rebuilds-walker', 'auto/track-branches-collie-desktop-dev-collie-settings-dev']) {
     assert.equal(check(mergeable({ head: { ref, repo: { full_name: repository } } })), true, ref);
   }
 });

@@ -1065,8 +1065,8 @@ fi
 # Packages that pin the same upstream branch move together or not at all.
 # The watch reads one shared clone per run, so they only disagree when one
 # package's update failed after the tip was chosen (a checksum fetch, say).
-# Leaving the other one advanced would ship omarchy-dev and
-# omarchy-settings-dev from different commits, which is exactly the skew the
+# Leaving the other one advanced would ship collie-desktop-dev and
+# collie-settings-dev from different commits, which is exactly the skew the
 # release pair's lockstep guard exists to prevent. Restore the packages that
 # moved and count the group as failed; the next run tries again.
 declare -A BEFORE_SYNC=()

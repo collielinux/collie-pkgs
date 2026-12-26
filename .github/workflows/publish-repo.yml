@@ -15,6 +15,12 @@ on:
   push:
     branches: [master]
     paths:
+      - "pkgbuilds/collie-desktop/**"
+      - "pkgbuilds/collie-desktop-dev/**"
+      - "pkgbuilds/collie-settings/**"
+      - "pkgbuilds/collie-settings-dev/**"
+      - "pkgbuilds/collie-mac/**"
+      - "pkgbuilds/collie-mac-boot/**"
       - "pkgbuilds/collie-keyring/**"
       - "pkgbuilds/collie-nvim/**"
       - "pkgbuilds/collie-screensaver/**"
@@ -32,7 +38,7 @@ jobs:
             runner: ubuntu-24.04
             image: ghcr.io/archlinux/archlinux:latest
           - arch: aarch64
-            runner: namespace-profile-collie-arm64
+            runner: ubuntu-24.04-arm
             # Pinned to the same digest the ISO builder uses: :latest's newer
             # pacman sandboxes via Landlock, which the Namespace ARM kernel
             # lacks. --disable-sandbox covers any residual drift.
@@ -52,7 +58,9 @@ jobs:
             -e SIGNING_KEYID \
             -v "$PWD:/src" -w /src \
             "${{ matrix.image }}" bash -euo pipefail -c '
-              pacman -Syy --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
+              # A full upgrade: the pinned image is older than the mirrors, and
+              # installing one new package over old ones can break the rest.
+              pacman -Syyu --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
 
               useradd -m -s /bin/bash builder
               mkdir -p /repo/pkgbuilds /repo/out /repo/gnupg
@@ -65,16 +73,28 @@ jobs:
               printf "%s" "$COLLIE_GPG_PRIVATE_KEY" | GNUPGHOME=/repo/gnupg gpg --batch --import
 
               shopt -s nullglob
-              packages="collie-keyring collie-nvim collie-screensaver shear tally snip"
+              packages="collie-settings collie-desktop collie-settings-dev collie-desktop-dev collie-keyring collie-nvim collie-screensaver shear tally snip"
+              # Apple Silicon packages exist only on aarch64.
+              if [[ ${{ matrix.arch }} == aarch64 ]]; then
+                packages+=" collie-mac collie-mac-boot"
+              fi
               for pkg in $packages; do
                 echo "=== Building $pkg ==="
                 cp -a "/src/pkgbuilds/$pkg" "/repo/pkgbuilds/$pkg"
                 chown -R builder:builder "/repo/pkgbuilds/$pkg"
                 # depends too: collie-nvim needs neovim at build time and it
                 # lives in depends, not makedepends. optdepends/checkdepends
-                # are excluded by the anchored alternation.
+                # are excluded by the anchored alternation. The desktop and
+                # settings recipes only copy files, and some of what they
+                # depend on is not in the repositories this container has.
+                deps="makedepends\|depends"
+                case "$pkg" in
+                  collie-desktop*|collie-settings*) deps="makedepends" ;;
+                  # Their recipes run the packages own tests, which need these.
+                  collie-mac*) deps="makedepends\|checkdepends" ;;
+                esac
                 makedeps=$(su builder -c "cd /repo/pkgbuilds/$pkg && makepkg --printsrcinfo" 2>/dev/null \
-                  | sed -n "s/^[[:space:]]*\(makedepends\|depends\) = //p" | tr " " "\n" \
+                  | sed -n "s/^[[:space:]]*\($deps\) = //p" | tr " " "\n" \
                   | sed "s/[<>=].*//" | sort -u)
                 if [[ -n $makedeps ]]; then
                   # shellcheck disable=SC2086
@@ -88,8 +108,9 @@ jobs:
 
               # Fail loudly rather than publish a partial repo.
               built=(/repo/out/*.pkg.tar.zst /repo/out/*.pkg.tar.xz)
-              if (( ${#built[@]} != 6 )); then
-                echo "Expected 6 packages in /repo/out, found ${#built[@]}:" >&2
+              expected=$(wc -w <<<"$packages")
+              if (( ${#built[@]} != expected )); then
+                echo "Expected $expected packages in /repo/out, found ${#built[@]}:" >&2
                 printf "  %s\n" "${built[@]}" >&2
                 exit 1
               fi

@@ -73,19 +73,19 @@ run_build keyring > "$TEST_ROOT/keyring.log" 2>&1 || {
 }
 printf 'PASS: keyring population works without a private key in the image\n'
 
-fixture omarchy-settings ''
-fixture omarchy "depends=('omarchy-settings=1')"
-fixture omarchy-settings-dev "provides=('omarchy-settings'); conflicts=('omarchy-settings')"
-fixture omarchy-dev "depends=('omarchy-settings-dev'); provides=('omarchy'); conflicts=('omarchy')"
+fixture collie-settings ''
+fixture collie-desktop "depends=('collie-settings=1')"
+fixture collie-settings-dev "provides=('collie-settings'); conflicts=('collie-settings')"
+fixture collie-desktop-dev "depends=('collie-settings-dev'); provides=('omarchy'); conflicts=('collie-desktop' 'omarchy')"
 fixture flea "depends=('omarchy')"
 
 # Both pairs and their consumer in one run. Every package also leaves a
 # /tmp marker: even non-package filesystem changes must stay isolated.
-run_build omarchy-settings omarchy-settings-dev omarchy omarchy-dev flea > "$TEST_ROOT/pairs.log" 2>&1 || {
+run_build collie-settings collie-settings-dev collie-desktop collie-desktop-dev flea > "$TEST_ROOT/pairs.log" 2>&1 || {
   cat "$TEST_ROOT/pairs.log"
   exit 1
 }
-for package in flea omarchy omarchy-dev omarchy-settings omarchy-settings-dev; do
+for package in flea collie-desktop collie-desktop-dev collie-settings collie-settings-dev; do
   compgen -G "$TEST_ROOT/build-output/edge/$TEST_ARCH/$package-1-1-*.pkg.tar.zst" >/dev/null
 done
 printf 'PASS: release/dev pairs and Flea build together in isolated roots\n'
@@ -150,12 +150,12 @@ printf 'PASS: rebuilt artifacts supersede cached packages with the same filename
 # CI's deferred pair mode still accepts the complete request although each
 # half now builds in its own container. An unavailable runtime dependency
 # proves it was deferred; build/test dependencies still use pacman normally.
-sed -i "s/^depends=.*/depends=('omarchy-settings-dev' 'unavailable-runtime-fixture')/" "$TEST_ROOT/pkgbuilds/omarchy-dev/PKGBUILD"
-OMARCHY_DEFER_RUNTIME_DEPS=true run_build omarchy-dev omarchy-settings-dev > "$TEST_ROOT/deferred.log" 2>&1 || {
+sed -i "s/^depends=.*/depends=('collie-settings-dev' 'unavailable-runtime-fixture')/" "$TEST_ROOT/pkgbuilds/collie-desktop-dev/PKGBUILD"
+OMARCHY_DEFER_RUNTIME_DEPS=true run_build collie-desktop-dev collie-settings-dev > "$TEST_ROOT/deferred.log" 2>&1 || {
   cat "$TEST_ROOT/deferred.log"
   exit 1
 }
-compgen -G "$TEST_ROOT/build-output/edge/$TEST_ARCH/omarchy-dev-1-1-*.pkg.tar.zst" >/dev/null
+compgen -G "$TEST_ROOT/build-output/edge/$TEST_ARCH/collie-desktop-dev-1-1-*.pkg.tar.zst" >/dev/null
 printf 'PASS: deferred pair mode works across isolated containers\n'
 
 # pacman installs the owners a package records, so a file left owned by a

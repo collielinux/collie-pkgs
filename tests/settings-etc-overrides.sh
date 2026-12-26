@@ -23,7 +23,7 @@ declare -A target=(
   [dot.bashrc]=etc/skel/.bashrc
 )
 
-for recipe in omarchy-settings omarchy-settings-dev; do
+for recipe in collie-settings collie-settings-dev; do
   install_script=$BUILD_ROOT/pkgbuilds/$recipe/$recipe.install
   for platform in apple other; do
     for browsed in present absent; do
@@ -40,7 +40,7 @@ for recipe in omarchy-settings omarchy-settings-dev; do
       # Point every absolute path at the scratch root. The relative symlink
       # target ../usr/lib/os-release stays as it is.
       sed -n '/^_etc_overrides_apply() {/,/^}/p' "$install_script" |
-        sed -e "s#/usr/share/omarchy/etc-overrides#$root/ov#g" \
+        sed -e "s#/usr/share/collie/etc-overrides#$root/ov#g" \
           -e "s#\([ (]\)/etc/#\1$root/etc/#g" \
           -e "s#\([ (]\)/usr/lib/#\1$root/usr/lib/#g" >"$root/apply.sh"
       grep -q '^_etc_overrides_apply() {' "$root/apply.sh" || fail "$case_name: no _etc_overrides_apply"

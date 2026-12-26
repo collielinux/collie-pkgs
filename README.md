@@ -144,9 +144,8 @@ pkgs.omarchy.org        served from the R2 bucket omarchy-pkgs through a CDN
 To ship a change: open a PR, wait for green, merge. Nothing else is needed.
 
 1. **Build.** `build-pr.yml` builds every package directory the PR touches,
-   once, against `edge`. x86_64 builds on an ephemeral DigitalOcean droplet
-   (runner label `omarchy-builder`), aarch64 on GitHub's `ubuntu-24.04-arm`
-   (aarch64 kernels on Namespace; see [the runner table](#where-a-package-is-published)).
+   once, against `edge`. x86_64 builds on GitHub's `ubuntu-24.04`,
+   aarch64 on its `ubuntu-24.04-arm`.
    Each build is kept as a workflow artifact for 7 days, named
    `<package>-<arch>-<git tree hash of the package directory>`.
 2. **Merge.** Branch protection requires `result`, `self-tests` and
@@ -175,7 +174,7 @@ the only choice a package makes:
 |---|---|
 | Default (normal ring) | `edge`; `rc` and `stable` by [promotion](#promote-a-channel) |
 | `"release_ring": "fast"` | `edge`, `rc` and `stable` |
-| `"pinned": true` (`omarchy`, `omarchy-settings`) | `edge`; `rc` only through a [release candidate](#releases), `stable` by promotion |
+| `"pinned": true` (`collie-desktop`, `collie-settings`) | `edge`; `rc` only through a [release candidate](#releases), `stable` by promotion |
 
 Every package reaches every channel. Nothing is held to edge: a package that
 must not reach rc yet is left out of the promotion by naming the ones that
@@ -189,9 +188,8 @@ It also decides where each build runs (`package_runner` in
 
 | Build | Runner |
 |---|---|
-| x86_64 | the droplet pool |
+| x86_64 | GitHub's `ubuntu-24.04` |
 | aarch64 | GitHub's `ubuntu-24.04-arm` (4 vCPU) |
-| aarch64 kernel (`linux-*`) | `namespace-profile-arm64-linux-apple-12x32` (Linux on Apple Silicon, 12 vCPU) |
 
 A build that has to be repeated at merge runs on the same runner.
 
@@ -542,7 +540,7 @@ prefixes remain unchanged so existing PRs keep receiving updates. The separate
 - **A red PR holds back only its own package.** Fix it on `master` or on the
   PR. The next run updates the PR if upstream moves again, and closes it once
   it conflicts with `master`. Packages pinned from the same upstream branch
-  (`omarchy-dev` and `omarchy-settings-dev`) share a PR, because they move in
+  (`collie-desktop-dev` and `collie-settings-dev`) share a PR, because they move in
   lockstep.
 - **A package with no upstream declaration or hook gets no upstream updates.** That
   includes the kernels (`linux-omarchy*`, `linux-aurora`): bump
@@ -582,7 +580,7 @@ Details: [docs/upstream-sources.md](docs/upstream-sources.md),
 | `min_release_age` | Hold a new upstream release back this long (`"24h"`, `"2d"`). A release whose age cannot be proven fails the sync. |
 | `auto_merge` | `true` selects the hourly group in `sync-upstream.yml`; other packages are checked every 6 hours. Both groups auto-merge passing PRs. For packages that follow a moving branch, and for feeds worth shipping within the hour. Needs an upstream declaration. |
 | `release_ring` | `fast`: publish to `rc` and `stable` on merge, not only `edge`. Only for packages that run on any channel's libraries: see [What can be on the fast ring](#what-can-be-on-the-fast-ring). Takes effect with the package's next version: bump `pkgrel` in the same PR. |
-| `pinned` | Version is set per release on the `rc` branch. Used by `omarchy` and `omarchy-settings`. |
+| `pinned` | Version is set per release on the `rc` branch. Used by `collie-desktop` and `collie-settings`. |
 | `rebuild_on` | Packages whose version change forces a rebuild of this one. |
 | `rebuilt_against` | Written by `bin/sync-rebuilds`. Don't edit. |
 | `skip_build` | Leaves the package out of an unscoped local `bin/build`. CI ignores it: a PR that touches the package builds and publishes it. |
@@ -592,7 +590,7 @@ Details: [docs/upstream-sources.md](docs/upstream-sources.md),
 ## Releases
 
 `bin/omarchy-release` runs a release train from a workstation. It pins the
-`omarchy` and `omarchy-settings` pair on the `rc` branch, then drives the
+`collie-desktop` and `collie-settings` pair on the `rc` branch, then drives the
 workflows that do the work:
 
 - **Build release candidate** (`release-rc.yml`) builds the `rc` branch's pins

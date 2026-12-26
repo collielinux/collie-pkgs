@@ -21,8 +21,8 @@ pkgrel=$release
 arch=('x86_64' 'aarch64')
 EOF
 }
-fixture omarchy 4.0.3 1
-fixture omarchy-settings 4.0.3 1
+fixture collie-desktop 4.0.3 1
+fixture collie-settings 4.0.3 1
 fixture current 1 1
 fixture update 2 1
 fixture rebuild 1 2
@@ -36,8 +36,8 @@ db_entry() {
   mkdir -p "$TEST_ROOT/db/$name-$version"
   printf '%%NAME%%\n%s\n\n%%BASE%%\n%s\n\n%%VERSION%%\n%s\n' "$name" "$name" "$version" > "$TEST_ROOT/db/$name-$version/desc"
 }
-db_entry omarchy 4.0.4rc1-1
-db_entry omarchy-settings 4.0.4rc1-1
+db_entry collie-desktop 4.0.4rc1-1
+db_entry collie-settings 4.0.4rc1-1
 for package in current update rebuild; do db_entry "$package" 1-1; done
 printf '%s\n' new-package other-arch rebuild signature-only update | sort > "$TEST_ROOT/expected"
 
@@ -46,7 +46,7 @@ for arch in x86_64 aarch64; do
   mkdir -p "$repo"
   tar --zstd -cf "$repo/omarchy.db.tar.zst" -C "$TEST_ROOT/db" .
   touch "$repo/omarchy-4.0.3-1-$arch.pkg.tar.zst"
-  touch "$repo/omarchy-settings-4.0.3-1-any.pkg.tar.xz"
+  touch "$repo/collie-settings-4.0.3-1-any.pkg.tar.xz"
   touch "$repo/unindexed-1-1-$arch.pkg.tar.zst"
   touch "$repo/rebuild-1-1-$arch.pkg.tar.zst"
   touch "$repo/signature-only-1-1-$arch.pkg.tar.zst.sig"
@@ -55,14 +55,14 @@ for arch in x86_64 aarch64; do
   touch "$repo/other-arch-1-1-$other.pkg.tar.zst"
 
 
-  for selection in '' 'omarchy omarchy-settings current update rebuild unindexed signature-only other-arch new-package'; do
+  for selection in '' 'collie-desktop collie-settings current update rebuild unindexed signature-only other-arch new-package'; do
     ARCH="$arch" MIRROR=edge DRY_RUN=true PACKAGES="$selection" \
       PKGBUILDS_DIR="$TEST_ROOT/pkgbuilds" HELPERS_DIR="$TEST_ROOT/helpers" \
       FINAL_OUTPUT_DIR="$repo" BUILD_PLAN_DIR="$TEST_ROOT/plan" \
       "$TEST_ROOT/build/build.sh" > "$TEST_ROOT/plan.log" 2>&1
     sort "$TEST_ROOT/plan/packages" > "$TEST_ROOT/planned"
     diff -u "$TEST_ROOT/expected" "$TEST_ROOT/planned"
-    grep -q 'omarchy 4.0.3-1 - archive already published' "$TEST_ROOT/plan.log"
+    grep -q 'collie-desktop 4.0.3-1 - archive already published' "$TEST_ROOT/plan.log"
   done
   printf 'PASS: %s explicit and unscoped plans skip retained archives, allow new versions and releases\n' "$arch"
 done
@@ -89,6 +89,6 @@ for arch in x86_64 aarch64; do
   grep -q "planning against http://127.0.0.1:$port/edge/$arch" "$TEST_ROOT/plan.log"
   sort "$TEST_ROOT/plan/packages" > "$TEST_ROOT/planned"
   diff -u "$TEST_ROOT/expected" "$TEST_ROOT/planned"
-  grep -q 'omarchy 4.0.3-1 - archive already published' "$TEST_ROOT/plan.log"
+  grep -q 'collie-desktop 4.0.3-1 - archive already published' "$TEST_ROOT/plan.log"
   printf 'PASS: %s plans against the public channel skip archives it retains\n' "$arch"
 done

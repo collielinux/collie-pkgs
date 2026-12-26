@@ -60,16 +60,16 @@ if [[ $DEFER_RUNTIME_DEPS == "true" ]]; then
   for package in $PACKAGES; do
     ((deferred_count += 1))
     case $package in
-      omarchy|omarchy-dev) deferred_runtime=1 ;;
-      omarchy-settings|omarchy-settings-dev) deferred_settings=1 ;;
+      collie-desktop|collie-desktop-dev) deferred_runtime=1 ;;
+      collie-settings|collie-settings-dev) deferred_settings=1 ;;
       *)
-        echo "Runtime dependency deferral only applies to the omarchy pair, not $package" >&2
+        echo "Runtime dependency deferral only applies to the collie-desktop pair, not $package" >&2
         exit 1
         ;;
     esac
   done
   if (( deferred_runtime != 1 || deferred_settings != 1 || deferred_count != 2 )); then
-    echo "Runtime dependency deferral requires exactly the omarchy pair" >&2
+    echo "Runtime dependency deferral requires exactly the collie-desktop pair" >&2
     exit 1
   fi
 fi

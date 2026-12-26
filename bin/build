@@ -26,7 +26,7 @@ DRY_RUN=false
 #                                   that builds the image once with an external
 #                                   BuildKit cache can then fan out over many
 #                                   package jobs without each one rebuilding it.
-#   OMARCHY_DEFER_RUNTIME_DEPS=true build the omarchy/omarchy-settings pair
+#   OMARCHY_DEFER_RUNTIME_DEPS=true build the collie-desktop/collie-settings pair
 #                                   with --nodeps (see build/build.sh); only
 #                                   for a pipeline that verifies the install
 #                                   transaction afterwards.
@@ -91,7 +91,7 @@ while [[ $# -gt 0 ]]; do
     echo "Environment (for CI and resumed builds; defaults keep today's behaviour):"
     echo "  OMARCHY_KEEP_BUILD_WORKSPACE=1   keep build-output and reuse packages already there"
     echo "  OMARCHY_SKIP_BUILDER_IMAGE=1     use the existing builder image instead of building it"
-    echo "  OMARCHY_DEFER_RUNTIME_DEPS=true  build the omarchy pair with --nodeps (transaction verified later)"
+    echo "  OMARCHY_DEFER_RUNTIME_DEPS=true  build the collie-desktop pair with --nodeps (transaction verified later)"
     echo "  OMARCHY_PUBLISHED_REPO_URL=<url> channel to plan and resolve against when no local tree exists"
     echo "                                   (default https://pkgs.omarchy.org; empty disables the fallback)"
     echo ""
@@ -111,7 +111,7 @@ if [[ $DEFER_RUNTIME_DEPS != "false" && $DEFER_RUNTIME_DEPS != "true" ]]; then
   exit 1
 fi
 
-# Deferring runtime dependencies is only sound for the omarchy pair, and only
+# Deferring runtime dependencies is only sound for the collie-desktop pair, and only
 # when both halves are built together: the pair depends on each other and on
 # packages that a sharded pipeline builds in other jobs, and the consumer of
 # this mode installs the assembled set in one verified transaction. Check the
@@ -123,16 +123,16 @@ if [[ $DEFER_RUNTIME_DEPS == "true" ]]; then
   for package in $PACKAGES; do
     ((deferred_count += 1))
     case $package in
-      omarchy|omarchy-dev) deferred_runtime=1 ;;
-      omarchy-settings|omarchy-settings-dev) deferred_settings=1 ;;
+      collie-desktop|collie-desktop-dev) deferred_runtime=1 ;;
+      collie-settings|collie-settings-dev) deferred_settings=1 ;;
       *)
-        print_error "OMARCHY_DEFER_RUNTIME_DEPS only applies to the omarchy/omarchy-settings pair, not $package"
+        print_error "OMARCHY_DEFER_RUNTIME_DEPS only applies to the collie-desktop/collie-settings pair, not $package"
         exit 1
         ;;
     esac
   done
   if (( deferred_runtime != 1 || deferred_settings != 1 || deferred_count != 2 )); then
-    print_error "OMARCHY_DEFER_RUNTIME_DEPS requires --package with exactly the omarchy pair"
+    print_error "OMARCHY_DEFER_RUNTIME_DEPS requires --package with exactly the collie-desktop pair"
     exit 1
   fi
 fi

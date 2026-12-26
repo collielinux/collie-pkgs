@@ -57,7 +57,7 @@ assert_disjoint() { # assert_disjoint <arch> <runtime output> <settings output>
   [[ -z $overlap ]] || fail "$1: shipped by both $2 and $3:"$'\n'"$overlap"
 }
 
-for pair in omarchy-dev:omarchy-settings-dev omarchy:omarchy-settings; do
+for pair in collie-desktop-dev:collie-settings-dev collie-desktop:collie-settings; do
   runtime_recipe=${pair%%:*} settings_recipe=${pair#*:}
 
   # The scriptlets are what clear the hook's marker, and
@@ -70,8 +70,8 @@ for pair in omarchy-dev:omarchy-settings-dev omarchy:omarchy-settings; do
   # the per-package builds resolve the top-level depends against what the
   # repository already publishes.
   build_depends=$(CARCH=x86_64 && source "$BUILD_ROOT/pkgbuilds/$runtime_recipe/PKGBUILD" && printf '%s\n' "${depends[@]}")
-  ! grep -Fxq omarchy-security-functions <<<"$build_depends" ||
-    fail "$runtime_recipe asks for omarchy-security-functions before building, which a published settings may not provide"
+  ! grep -Fxq collie-security-functions <<<"$build_depends" ||
+    fail "$runtime_recipe asks for collie-security-functions before building, which a published settings may not provide"
 
   for target_arch in x86_64 aarch64; do
     for recipe in "$runtime_recipe" "$settings_recipe"; do
@@ -80,7 +80,7 @@ for pair in omarchy-dev:omarchy-settings-dev omarchy:omarchy-settings; do
     runtime=$scratch/$runtime_recipe-$target_arch
     settings=$scratch/$settings_recipe-$target_arch
 
-    for helper in omarchy-sudo-passwordless omarchy-security-functions; do
+    for helper in omarchy-sudo-passwordless collie-security-functions; do
       cmp -s "$fixture/bin/$helper" "$settings/usr/bin/$helper" && [[ -x $settings/usr/bin/$helper ]] ||
         fail "$target_arch: $settings_recipe does not ship /usr/bin/$helper"
       [[ $(readlink "$settings/usr/share/omarchy/bin/$helper") == "/usr/bin/$helper" ]] ||
@@ -93,10 +93,10 @@ for pair in omarchy-dev:omarchy-settings-dev omarchy:omarchy-settings; do
       fail "$target_arch: $settings_recipe does not ship /$boot_cleanup"
     [[ -x $runtime/usr/bin/omarchy-update && -f $runtime/usr/share/libalpm/hooks/00-omarchy-update-guard.hook ]] ||
       fail "$target_arch: $runtime_recipe lost its own commands or hooks"
-    grep -Fxq omarchy-security-functions "$runtime.depends" ||
-      fail "$target_arch: the $runtime_recipe package does not require omarchy-security-functions"
-    grep -Fxq omarchy-security-functions "$settings.provides" ||
-      fail "$target_arch: the $settings_recipe package does not provide omarchy-security-functions"
+    grep -Fxq collie-security-functions "$runtime.depends" ||
+      fail "$target_arch: the $runtime_recipe package does not require collie-security-functions"
+    grep -Fxq collie-security-functions "$settings.provides" ||
+      fail "$target_arch: the $settings_recipe package does not provide collie-security-functions"
 
     assert_disjoint "$target_arch" "$runtime_recipe" "$settings_recipe"
     echo "PASS: $target_arch: $settings_recipe owns the sudo grant lifecycle and shares no file with $runtime_recipe"
@@ -109,23 +109,23 @@ done
 legacy=$scratch/legacy/omarchy
 mkdir -p "$(dirname "$legacy")"
 cp -a "$fixture" "$legacy"
-rm "$legacy/bin/omarchy-security-functions" "$legacy/default/libalpm/hooks/05-omarchy-passwordless-revoke.hook"
+rm "$legacy/bin/collie-security-functions" "$legacy/default/libalpm/hooks/05-omarchy-passwordless-revoke.hook"
 for target_arch in x86_64 aarch64; do
-  for recipe in omarchy omarchy-settings; do
+  for recipe in collie-desktop collie-settings; do
     build_recipe "$recipe" "$target_arch" "$legacy" "legacy-$recipe-$target_arch"
   done
   runtime=$scratch/legacy-omarchy-$target_arch
-  settings=$scratch/legacy-omarchy-settings-$target_arch
+  settings=$scratch/legacy-collie-settings-$target_arch
 
   cmp -s "$legacy/bin/omarchy-sudo-passwordless" "$runtime/usr/bin/omarchy-sudo-passwordless" ||
-    fail "$target_arch: omarchy dropped omarchy-sudo-passwordless for a source that predates the hook"
+    fail "$target_arch: collie-desktop dropped omarchy-sudo-passwordless for a source that predates the hook"
   [[ ! -e $settings/usr/bin/omarchy-sudo-passwordless && ! -e $settings/$hook ]] ||
-    fail "$target_arch: omarchy-settings took over the grant command from a source that predates the hook"
-  ! grep -Fxq omarchy-security-functions "$runtime.depends" ||
-    fail "$target_arch: omarchy requires omarchy-security-functions from a source that does not ship it"
-  ! grep -Fxq omarchy-security-functions "$settings.provides" ||
-    fail "$target_arch: omarchy-settings provides omarchy-security-functions from a source that does not ship it"
+    fail "$target_arch: collie-settings took over the grant command from a source that predates the hook"
+  ! grep -Fxq collie-security-functions "$runtime.depends" ||
+    fail "$target_arch: collie-desktop requires collie-security-functions from a source that does not ship it"
+  ! grep -Fxq collie-security-functions "$settings.provides" ||
+    fail "$target_arch: collie-settings provides collie-security-functions from a source that does not ship it"
 
-  assert_disjoint "$target_arch" legacy-omarchy legacy-omarchy-settings
-  echo "PASS: $target_arch: a source that predates the hook keeps the grant command in omarchy"
+  assert_disjoint "$target_arch" legacy-omarchy legacy-collie-settings
+  echo "PASS: $target_arch: a source that predates the hook keeps the grant command in collie-desktop"
 done
