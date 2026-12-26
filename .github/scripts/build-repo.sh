@@ -86,7 +86,10 @@ build() {
   local srcinfo
   srcinfo=$(cd "$dir" && su builder -c "makepkg --printsrcinfo") || return 1
   packages=$(grep -c '^pkgname = ' <<<"$srcinfo")
-  mapfile -t needed < <(sed -nE "s/^\s*($fields)(_$ARCH)? = //p" <<<"$srcinfo" | sed 's/[<>=].*//' | sort -u)
+  # A package may need another from the same recipe, which this build makes.
+  mapfile -t needed < <(comm -23 \
+    <(sed -nE "s/^\s*($fields)(_$ARCH)? = //p" <<<"$srcinfo" | sed 's/[<>=].*//; /^$/d' | sort -u) \
+    <(sed -n 's/^pkgname = //p' <<<"$srcinfo" | sort -u))
   if (( ${#needed[@]} > 0 )); then
     pacman -S --disable-sandbox --needed --noconfirm "${needed[@]}" || return 1
   fi
