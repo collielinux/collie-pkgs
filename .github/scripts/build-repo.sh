@@ -35,7 +35,13 @@ else
     tuxedo-drivers-nocompatcheck-dkms yt6801-dkms
   )
 fi
-recipes=("${collie[@]}" "${hosted[@]}" "${drivers[@]}")
+# Apps from the Install menu that the AUR lacks, or that take too long to compile
+# on the machine that wants them. They may fail as drivers may.
+apps=(
+  hermes-desktop libretro-cap32-git libretro-database-git libretro-fbneo-git libretro-uae-git
+  libretro-vice-git retroarch-joypad-autoconfig-git
+)
+recipes=("${collie[@]}" "${hosted[@]}" "${drivers[@]}" "${apps[@]}")
 # Apple Silicon packages exist only on aarch64, and Arch has Ghostty for x86_64.
 if [[ $ARCH == "aarch64" ]]; then
   recipes+=(collie-mac collie-mac-boot ghostty)
@@ -75,9 +81,9 @@ record() {
   echo "$*" >>"$out/recipes.txt"
 }
 
-# The last beta's packages for a driver whose new recipe does not build. They
-# stay recorded under the recipe they came from, so the next run tries again.
-keep_driver() {
+# The last beta's packages for a driver or an app whose new recipe does not
+# build. They stay recorded under the recipe they came from, so the next run tries again.
+keep_last() {
   local recipe=$1 hash
   hash=$(awk -v recipe="$recipe" '$1 == recipe { print $2 }' "$previous/recipes.txt" 2>/dev/null) || true
   if [[ -n $hash ]] && reuse "$recipe" "$hash"; then
@@ -147,8 +153,8 @@ for recipe in "${recipes[@]}"; do
     build "$recipe" || { sleep 30; build "$recipe"; } || built=false
     echo "::endgroup::"
     if [[ $built == "false" ]]; then
-      if [[ " ${drivers[*]} " == *" $recipe "* ]]; then
-        keep_driver "$recipe"
+      if [[ " ${drivers[*]} ${apps[*]} " == *" $recipe "* ]]; then
+        keep_last "$recipe"
       else
         failed+=("$recipe")
       fi
