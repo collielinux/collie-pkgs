@@ -12,8 +12,10 @@ name: Publish package repo
 #                        collie.files{,.sig}, collie.files.tar.gz{,.sig},
 #                        *.pkg.tar.zst{,.sig} (aarch64 may emit .pkg.tar.xz)
 #
-# linux-collie takes hours to compile, so linux-collie.yml builds it on its own
-# and this workflow puts the newest finished kernel release into the x86_64 repo.
+# linux-collie takes hours to compile, so it builds on its own (linux-collie.yml,
+# linux-collie-modal.yml) and this workflow puts the newest finished kernel
+# release into the repository. The other recipes build here, and only when they
+# changed since the last beta.
 
 on:
   workflow_dispatch:
@@ -49,125 +51,59 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Fetch the newest linux-collie build
-        if: matrix.arch == 'x86_64'
         env:
           GH_TOKEN: ${{ github.token }}
+          PATTERN: ${{ matrix.arch == 'aarch64' && '^linux-collie-aarch64-[0-9]' || '^linux-collie-[0-9]' }}
         run: |
           set -euo pipefail
-          tag=$(gh release list --limit 200 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | test("^linux-collie-[0-9]"))] | max_by(.createdAt).tagName // empty')
+          tag=$(gh release list --limit 200 --json tagName,createdAt |
+            jq -r --arg pattern "$PATTERN" '[.[] | select(.tagName | test($pattern))] | max_by(.createdAt).tagName // empty')
           if [[ -z $tag ]]; then
-            echo "::warning::linux-collie has no finished build yet; publishing without it"
+            echo "::warning::linux-collie has no finished build for ${{ matrix.arch }} yet; publishing without it"
             exit 0
           fi
           echo "Publishing $tag"
           gh release download "$tag" --dir kernel --pattern '*.pkg.tar.zst*'
 
-      - name: Build packages and repo database (${{ matrix.arch }})
+      # The packages whose recipes are unchanged are taken from here.
+      - name: Fetch the last beta
         env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p previous unsigned repo-out
+          for recipe in pkgbuilds/*/; do
+            recipe=$(basename "$recipe")
+            echo "$recipe $(git rev-parse "HEAD:pkgbuilds/$recipe")"
+          done >recipe-hashes.txt
+          if gh release download package-repo-beta --dir previous --pattern "recipes-$ARCH.txt" --pattern "repo-$ARCH.tar.gz" &&
+            [[ -f previous/recipes-$ARCH.txt ]]; then
+            mv "previous/recipes-$ARCH.txt" previous/recipes.txt
+            tar -xzf "previous/repo-$ARCH.tar.gz" -C previous
+          else
+            echo "::notice::The last beta does not say which recipes it was built from; building everything"
+          fi
+          rm -f previous/*.tar.gz
+
+      # No signing key in this step: it runs every recipe's own build scripts.
+      - name: Build packages (${{ matrix.arch }})
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: docker run --rm -e ARCH -v "$PWD:/src" "${{ matrix.image }}" bash /src/.github/scripts/build-repo.sh
+
+      # From a fresh checkout, so nothing a build changed runs beside the key.
+      - name: Sign and index (${{ matrix.arch }})
+        env:
+          ARCH: ${{ matrix.arch }}
           COLLIE_GPG_PRIVATE_KEY: ${{ secrets.COLLIE_GPG_PRIVATE_KEY }}
           SIGNING_KEYID: 9F3E21B3409AD8BE7F052F40880D5BEFD2163444
         run: |
-          mkdir -p repo-out
-          docker run --rm \
-            -e COLLIE_GPG_PRIVATE_KEY \
-            -e SIGNING_KEYID \
-            -v "$PWD:/src" -w /src \
-            "${{ matrix.image }}" bash -euo pipefail -c '
-              # A full upgrade: the pinned image is older than the mirrors, and
-              # installing one new package over old ones can break the rest.
-              pacman -Syyu --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
-
-              useradd -m -s /bin/bash builder
-              mkdir -p /repo/pkgbuilds /repo/out /repo/gnupg
-              chmod 700 /repo/gnupg
-              # Signing runs as root against a dedicated GNUPGHOME (the same
-              # pattern as bin/publish-artifact): repo-add and gpg need no
-              # unprivileged user, and this keeps su -- which flaked once with
-              # a spurious "user does not exist" -- to the makepkg steps that
-              # genuinely require one.
-              printf "%s" "$COLLIE_GPG_PRIVATE_KEY" | GNUPGHOME=/repo/gnupg gpg --batch --import
-
-              shopt -s nullglob
-              packages="collie-settings collie-desktop collie-settings-dev collie-desktop-dev collie-keyring collie-nvim collie-screensaver owe shear tally snip ttf-geist"
-              # Apple Silicon packages exist only on aarch64.
-              if [[ ${{ matrix.arch }} == aarch64 ]]; then
-                packages+=" collie-mac collie-mac-boot"
-              fi
-              for pkg in $packages; do
-                echo "=== Building $pkg ==="
-                cp -a "/src/pkgbuilds/$pkg" "/repo/pkgbuilds/$pkg"
-                chown -R builder:builder "/repo/pkgbuilds/$pkg"
-                # depends too: collie-nvim needs neovim at build time and it
-                # lives in depends, not makedepends. optdepends/checkdepends
-                # are excluded by the anchored alternation. The desktop and
-                # settings recipes only copy files, and some of what they
-                # depend on is not in the repositories this container has.
-                deps="makedepends\|depends"
-                case "$pkg" in
-                  collie-desktop*|collie-settings*) deps="makedepends" ;;
-                  # Their recipes run the packages own tests, which need these.
-                  collie-mac*) deps="makedepends\|checkdepends" ;;
-                  owe) deps="makedepends\|checkdepends\|depends" ;;
-                esac
-                makedeps=$(su builder -c "cd /repo/pkgbuilds/$pkg && makepkg --printsrcinfo" 2>/dev/null \
-                  | sed -n "s/^[[:space:]]*\($deps\) = //p" | tr " " "\n" \
-                  | sed "s/[<>=].*//" | sort -u)
-                if [[ -n $makedeps ]]; then
-                  # shellcheck disable=SC2086
-                  pacman -S --disable-sandbox --needed --noconfirm $makedeps
-                fi
-                su builder -c "cd /repo/pkgbuilds/$pkg && \
-                  HOME=/home/builder makepkg --noconfirm --skippgpcheck \
-                  --skipchecksums --nodeps -f"
-                mv /repo/pkgbuilds/$pkg/*.pkg.tar.* /repo/out/
-              done
-
-              # Fail loudly rather than publish a partial repo.
-              built=(/repo/out/*.pkg.tar.zst /repo/out/*.pkg.tar.xz)
-              expected=$(wc -w <<<"$packages")
-              if (( ${#built[@]} != expected )); then
-                echo "Expected $expected packages in /repo/out, found ${#built[@]}:" >&2
-                printf "  %s\n" "${built[@]}" >&2
-                exit 1
-              fi
-
-              # The prebuilt kernel, only as linux-collie.yml signed it.
-              if [[ -d /src/kernel ]]; then
-                for name in linux-collie linux-collie-headers linux-collie-nvidia-open; do
-                  found=(/src/kernel/$name-[0-9]*.pkg.tar.zst)
-                  if (( ${#found[@]} != 1 )); then
-                    echo "Expected one $name package in the kernel release, found ${#found[@]}" >&2
-                    exit 1
-                  fi
-                  GNUPGHOME=/repo/gnupg gpg --batch --verify "${found[0]}.sig" "${found[0]}"
-                  cp "${found[0]}" /repo/out/
-                done
-              fi
-
-              cd /repo/out
-              # pacman.conf requires package signatures (SigLevel = Required
-              # DatabaseOptional), so each package gets a detached .sig that
-              # repo-add embeds into the database and we ship alongside it.
-              # Explicit extensions only: *.pkg.tar.* would also match the
-              # .sig files once they exist.
-              for f in ./*.pkg.tar.zst ./*.pkg.tar.xz; do
-                GNUPGHOME=/repo/gnupg gpg --batch --yes --pinentry-mode loopback \
-                  --local-user "$SIGNING_KEYID" --detach-sign --no-armor "$f"
-              done
-              # -s signs the database itself; -k selects the key. Arch Linux
-              # ARM emits .pkg.tar.xz where x86 emits .pkg.tar.zst.
-              GNUPGHOME=/repo/gnupg repo-add -s -k "$SIGNING_KEYID" \
-                /repo/out/collie.db.tar.gz ./*.pkg.tar.zst ./*.pkg.tar.xz
-              # pacman 7 fetches the uncompressed names (collie.db,
-              # collie.files); older pacman takes the .tar.gz forms. repo-add
-              # emits both, byte-identical, with a signature for each.
-              # arch=any packages are identical on both arches; every job
-              # builds the full set so each repo db lists what it ships.
-              mkdir -p "/repo/final/${{ matrix.arch }}"
-              cp /repo/out/* "/repo/final/${{ matrix.arch }}/"
-              tar -czf /src/repo-out/repo-${{ matrix.arch }}.tar.gz -C /repo/final ${{ matrix.arch }}
-            '
+          git show HEAD:.github/scripts/sign-repo.sh >"$RUNNER_TEMP/sign-repo.sh"
+          docker run --rm -e ARCH -e COLLIE_GPG_PRIVATE_KEY -e SIGNING_KEYID \
+            -v "$PWD:/src" -v "$RUNNER_TEMP/sign-repo.sh:/sign-repo.sh:ro" \
+            "${{ matrix.image }}" bash /sign-repo.sh
+          sudo chown -R "$USER" repo-out
 
       - name: Checksum repo archive
         working-directory: repo-out
@@ -207,4 +143,4 @@ jobs:
           gh release create "$RELEASE" --prerelease \
             --target "${{ github.sha }}" \
             --title "Collie packages (${{ inputs.channel }})" --notes "Rolling snapshot consumed by the tsuchi sync."
-          gh release upload "$RELEASE" repo-*.tar.gz SHA256SUMS
+          gh release upload "$RELEASE" repo-*.tar.gz SHA256SUMS recipes-*.txt
