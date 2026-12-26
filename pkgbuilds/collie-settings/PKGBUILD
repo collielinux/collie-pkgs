@@ -11,7 +11,7 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-settings'
 _tag=''
-_commit='a4989f83ba8c9f705eab7b903f0300506c53bfe9'
+_commit='b00ab33efd1bd38bf2cedbc33d4ff2782891f510'
 pkgver=1.0.0
 pkgrel=12
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers'
