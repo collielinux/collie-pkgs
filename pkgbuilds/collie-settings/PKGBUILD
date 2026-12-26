@@ -11,7 +11,7 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-settings'
 _tag=''
-_commit='80305f67b08351793fa6fb2b041a59ce7b0b7109'
+_commit='4c13a90bcf8b6b4a15c108b9f9c6d595993f2589'
 pkgver=1.0.0
 pkgrel=1
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers'
@@ -135,7 +135,7 @@ if [[ -n "${COLLIE_SRC:-}" ]]; then
   sha256sums=()
 else
   source=("collie::git+https://github.com/collielinux/collie.git#commit=${_commit}")
-  sha256sums=('d764b41b94be3700581ef8c6fe6b9b557589ad04b5ef55d2def2856540761b49')
+  sha256sums=('2c844d47259d7a176e966df743ef9a56658dfcc4a23659b63c61df3f8971471c')
 fi
 
 prepare() {
