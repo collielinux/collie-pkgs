@@ -1,13 +1,13 @@
 # Maintainer: Collie
 pkgname='collie-desktop-dev'
-pkgver=1.0.0.r7730.gc994b8e
+pkgver=1.0.0.r7732.g6ee25c5
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=c994b8eef916c01deac087b227c56cead6c45af9
+_commit=6ee25c57a4f01da8803147b9221026c9ff773b1f
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands (main branch tip)'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
