@@ -42,9 +42,9 @@ apps=(
   libretro-vice-git retroarch-joypad-autoconfig-git
 )
 recipes=("${collie[@]}" "${hosted[@]}" "${drivers[@]}" "${apps[@]}")
-# Apple Silicon packages exist only on aarch64, and Arch has Ghostty for x86_64.
+# Device trees and Apple Silicon packages exist only on aarch64, and Arch has Ghostty for x86_64.
 if [[ $ARCH == "aarch64" ]]; then
-  recipes+=(collie-mac collie-mac-boot ghostty)
+  recipes+=(linux-collie-dtbs collie-mac collie-mac-boot ghostty)
 fi
 
 out=/src/unsigned
@@ -161,6 +161,11 @@ for recipe in "${recipes[@]}"; do
     fi
   fi
 done
+
+# A package that depends on one nobody publishes cannot be installed or updated.
+# That stops the run for what every machine has, and is only reported for a
+# driver, an app or Apple Silicon, whose missing packages may be in the AUR.
+bash /src/.github/scripts/check-installable.sh /src/unsigned /src/kernel || failed+=("installable-check")
 
 # Fail loudly rather than publish a partial repo, once every recipe had a turn.
 if (( ${#failed[@]} > 0 )); then
