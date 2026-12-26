@@ -27,6 +27,7 @@ on:
       - "pkgbuilds/collie-keyring/**"
       - "pkgbuilds/collie-nvim/**"
       - "pkgbuilds/collie-screensaver/**"
+      - "pkgbuilds/owe/**"
       - "pkgbuilds/shear/**"
       - "pkgbuilds/tally/**"
       - "pkgbuilds/snip/**"
@@ -91,7 +92,7 @@ jobs:
               printf "%s" "$COLLIE_GPG_PRIVATE_KEY" | GNUPGHOME=/repo/gnupg gpg --batch --import
 
               shopt -s nullglob
-              packages="collie-settings collie-desktop collie-settings-dev collie-desktop-dev collie-keyring collie-nvim collie-screensaver shear tally snip"
+              packages="collie-settings collie-desktop collie-settings-dev collie-desktop-dev collie-keyring collie-nvim collie-screensaver owe shear tally snip"
               # Apple Silicon packages exist only on aarch64.
               if [[ ${{ matrix.arch }} == aarch64 ]]; then
                 packages+=" collie-mac collie-mac-boot"
@@ -109,7 +110,7 @@ jobs:
                 case "$pkg" in
                   collie-desktop*|collie-settings*) deps="makedepends" ;;
                   # Their recipes run the packages own tests, which need these.
-                  collie-mac*) deps="makedepends\|checkdepends" ;;
+                  collie-mac*|owe) deps="makedepends\|checkdepends" ;;
                 esac
                 makedeps=$(su builder -c "cd /repo/pkgbuilds/$pkg && makepkg --printsrcinfo" 2>/dev/null \
                   | sed -n "s/^[[:space:]]*\($deps\) = //p" | tr " " "\n" \
