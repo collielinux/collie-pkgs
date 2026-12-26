@@ -131,6 +131,7 @@ build() {
   # A directory per attempt. They go when the container does.
   dir=$(mktemp -d "/build/$recipe.XXXXXX")
   cp -a "$src/pkgbuilds/$recipe/." "$dir/"
+  mkdir "$dir/finished"
   chown -R builder:builder "$dir"
   # depends too: collie-nvim needs neovim at build time and it lives in depends,
   # not makedepends. The recipes that only copy files, or whose dependencies are
@@ -164,9 +165,12 @@ build() {
   case $recipe in
     # Their test suites want a desktop, a display or hardware.
     collie-power-profiles-daemon | limine-* | yaru-icon-theme) flags+=(--nocheck) ;;
+    # Theirs compile the module against an installed kernel, which this has none of.
+    xpadneo-dkms | intel-ipu7-camera) flags+=(--nocheck) ;;
   esac
-  (cd "$dir" && su builder -c "HOME=/home/builder makepkg ${flags[*]}") || return 1
-  files=("$dir"/*.pkg.tar.zst "$dir"/*.pkg.tar.xz)
+  (cd "$dir" && su builder -c "HOME=/home/builder PKGDEST='$dir/finished' makepkg ${flags[*]}") || return 1
+  # Apart from the recipe's own sources, which can be packages too.
+  files=("$dir"/finished/*.pkg.tar.zst "$dir"/finished/*.pkg.tar.xz)
   if (( ${#files[@]} != packages )); then
     echo "Expected $packages packages from $recipe, found ${#files[@]}" >&2
     return 1
