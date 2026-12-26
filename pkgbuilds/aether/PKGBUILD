@@ -1,31 +1,41 @@
-# Maintainer: Bjarne Øverli <bjarne@oever.li>
+# Maintainer: Collie
+# Contributor: Bjarne Øverli <bjarne@oever.li>
+
 pkgname=aether
 pkgver=5.2.0
-pkgrel=1
-pkgdesc='Desktop theming application - extract colors from wallpapers and apply cohesive themes'
+pkgrel=2
+pkgdesc='Make Collie themes from wallpapers and apply them to the whole desktop'
 arch=('x86_64' 'aarch64')
 url='https://github.com/omacom/aether'
 license=('MIT')
-depends=('webkit2gtk-4.1' 'gtk3' 'webkitgtk-6.0' 'gtk4')
-source=("aether-${pkgver}.tar.gz::https://github.com/omacom/aether/archive/refs/tags/v${pkgver}.tar.gz")
-source_x86_64=("aether-linux-amd64-${pkgver}::https://github.com/omacom/aether/releases/download/v${pkgver}/aether-linux-amd64")
-source_aarch64=("aether-linux-arm64-${pkgver}::https://github.com/omacom/aether/releases/download/v${pkgver}/aether-linux-arm64")
-sha256sums=('73196287d215244c02f452726d1b13b301081cada8779850f4a77be5c187c84c')
-sha256sums_x86_64=('aa3fa6d7cceb8832b1ba408543eb81640a5609e8e23afb418a3c2417e3b77d9b')
-sha256sums_aarch64=('2a7f5f6a74c7ec450e279899de6720caeea5916070fb6d4df640aac68d1b9b42')
-noextract=("aether-linux-amd64-${pkgver}" "aether-linux-arm64-${pkgver}")
+options=('!debug' '!lto')
+depends=('gtk4' 'webkitgtk-6.0')
+makedepends=('go' 'nodejs' 'npm')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        'collify.sh')
+sha256sums=('73196287d215244c02f452726d1b13b301081cada8779850f4a77be5c187c84c'
+            'f460caefa4874b85cb340a1addb18973cbf49d82d255b219252af1166c00c724')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  bash "$srcdir/collify.sh"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export GOPATH="$srcdir/go" GOFLAGS='-modcacherw' npm_config_cache="$srcdir/npm"
+  export CGO_CPPFLAGS="$CPPFLAGS" CGO_CFLAGS="$CFLAGS" CGO_LDFLAGS="$LDFLAGS"
+  # LDFLAGS is the linker's here, but Go's own flags in the Makefile.
+  LDFLAGS='' make build LDFLAGS="-X aether/cli.Version=$pkgver -X aether/internal/update.packageUpdateCommand=collie-update"
+}
 
 package() {
-    if [[ "$CARCH" == "x86_64" ]]; then
-        install -Dm755 "${srcdir}/aether-linux-amd64-${pkgver}" "${pkgdir}/usr/bin/aether"
-    elif [[ "$CARCH" == "aarch64" ]]; then
-        install -Dm755 "${srcdir}/aether-linux-arm64-${pkgver}" "${pkgdir}/usr/bin/aether"
-    fi
-
-    cd "${srcdir}/aether-${pkgver}"
-    install -Dm644 build/linux/aether.desktop "${pkgdir}/usr/share/applications/aether.desktop"
-    install -Dm644 li.oever.aether.url-handler.desktop "${pkgdir}/usr/share/applications/li.oever.aether.url-handler.desktop"
-    install -Dm644 icon.png "${pkgdir}/usr/share/pixmaps/aether.png"
-    install -Dm644 assets/aether-icon-512.png "${pkgdir}/usr/share/icons/hicolor/512x512/apps/aether.png"
-    install -Dm644 README.md "${pkgdir}/usr/share/doc/aether/README.md"
+  cd "$pkgname-$pkgver"
+  install -Dm755 build/bin/aether "$pkgdir/usr/bin/aether"
+  install -Dm644 build/linux/aether.desktop "$pkgdir/usr/share/applications/aether.desktop"
+  install -Dm644 li.oever.aether.url-handler.desktop "$pkgdir/usr/share/applications/li.oever.aether.url-handler.desktop"
+  install -Dm644 icon.png "$pkgdir/usr/share/pixmaps/aether.png"
+  install -Dm644 assets/aether-icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/aether.png"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/aether/README.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
