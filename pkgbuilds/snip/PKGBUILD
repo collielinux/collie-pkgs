@@ -3,6 +3,8 @@
 pkgname=snip
 pkgver=1.26.0
 pkgrel=1
+# The commit that is 1.26.0.
+_commit=998532e819d9f4379c4df0ad3b46564a0bbeebed
 pkgdesc="Native Wayland screenshot and annotation overlay for Niri"
 arch=('x86_64' 'aarch64')
 url="https://github.com/collielinux/snip"
@@ -25,11 +27,11 @@ makedepends=(
 )
 options=('!debug')
 
-source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('d5558cd419c8d46bdc958064cb97f963d1ea793866414c025906ec15033512ed')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('9574766c207166c657686e0e68bae2817d4e15a959fa8dfc7afaa5091ed8a9dc')
 
 build() {
-  cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+  cmake -S "$pkgname-$_commit" -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build --parallel
@@ -58,8 +60,8 @@ check() {
 
 package() {
   cmake --install build --prefix "$pkgdir/usr"
-  install -Dm644 "$pkgname-$pkgver/README.md" \
+  install -Dm644 "$pkgname-$_commit/README.md" \
     "$pkgdir/usr/share/doc/$pkgname/README.md"
-  install -Dm644 "$pkgname-$pkgver/LICENSE" \
+  install -Dm644 "$pkgname-$_commit/LICENSE" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
