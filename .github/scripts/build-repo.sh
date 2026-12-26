@@ -35,7 +35,10 @@ hosted=(
 # build keeps its last published packages instead of failing the run.
 drivers=(libfprint-git qmk-hid v4l2-relayd xpadneo-dkms)
 if [[ $ARCH == "aarch64" ]]; then
-  drivers+=(iptsd qcom-firmware-extract qemu-user-static surface-pro-11-sensors surface-pro-11-support)
+  drivers+=(
+    asus-proart-p14-speaker-firmware asus-zenbook-a16-audio iptsd qcom-firmware-extract qemu-user-static
+    surface-pro-11-sensors surface-pro-11-support surface-snapdragon-addresses
+  )
 else
   drivers+=(
     dell-xps-touchpad-haptics dell-xps13-sidecar-amps intel-ipu7-camera lib32-nvidia-580xx-utils
@@ -156,9 +159,10 @@ build() {
     <(sed -nE "s/^\s*($fields)(_$ARCH)? = //p" <<<"$srcinfo" | sed 's/[<>=].*//; /^$/d' | sort -u) \
     <(sed -n 's/^pkgname = //p' <<<"$srcinfo" | sort -u))
   # Another of these drivers, which only the finished package needs.
-  if [[ $recipe == "intel-ipu7-camera" ]]; then
-    mapfile -t needed < <(printf '%s\n' "${needed[@]}" | grep -vx 'v4l2-relayd')
-  fi
+  case $recipe in
+    intel-ipu7-camera) mapfile -t needed < <(printf '%s\n' "${needed[@]}" | grep -vx 'v4l2-relayd') ;;
+    surface-pro-11-support) mapfile -t needed < <(printf '%s\n' "${needed[@]}" | grep -vx 'surface-snapdragon-addresses') ;;
+  esac
   if (( ${#needed[@]} > 0 )); then
     pacman -S --disable-sandbox --needed --noconfirm "${needed[@]}" || return 1
   fi
