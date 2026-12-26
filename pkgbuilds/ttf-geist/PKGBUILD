@@ -1,0 +1,22 @@
+# Maintainer: Collie <https://github.com/collielinux>
+
+pkgname=ttf-geist
+pkgver=1.10.0
+pkgrel=1
+pkgdesc="Vercel's sans-serif typeface"
+arch=('any')
+url="https://vercel.com/font"
+license=('OFL-1.1')
+source=("https://registry.npmjs.org/geist/-/geist-$pkgver.tgz")
+sha256sums=('99d857a86c158a2b509beabc19cf3a2fc06526baf915a39d760a2a7f8c450d56')
+
+package() {
+  local fonts="$srcdir/package/dist/fonts/geist-sans"
+
+  # The static weights; the variable files repeat the same family.
+  install -Dm644 -t "$pkgdir/usr/share/fonts/geist" \
+    "$fonts"/Geist-{Thin,UltraLight,Light,Regular,Medium,SemiBold,Bold,Black,UltraBlack}.ttf \
+    "$fonts"/Geist-{Thin,ExtraLight,Light,Medium,SemiBold,Bold,ExtraBold,Black}Italic.ttf \
+    "$fonts"/Geist-Italic.ttf
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir"/package/LICENSE*
+}
