@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-settings'
 _tag=''
-_commit='843fcca41117ad7e8e5b0f7ccb0c0b12c57c5767'
+_commit='115b4acf5b713c2f90230b194b33619148d80bab'
 pkgver=1.0.0
-pkgrel=9
+pkgrel=10
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
@@ -105,7 +105,6 @@ fi
 optdepends=(
   'collie-desktop: Full Collie desktop'
   'inxi: System information for collie-debug'
-  'fastfetch: System information for collie-upload-log'
 )
 optdepends_x86_64=(
   'limine: Bootloader the shipped /etc/mkinitcpio.conf.d/ and /etc/limine-entry-tool.d/ drop-ins are for'
@@ -546,7 +545,6 @@ EOF
 
   # Support binaries needed before the full collie package is installed
   # (used by ISO/recovery flows).
-  install -Dm755 bin/collie-upload-log "$pkgdir/usr/bin/collie-upload-log"
-  install -Dm755 bin/collie-debug      "$pkgdir/usr/bin/collie-debug"
+  install -Dm755 bin/collie-debug "$pkgdir/usr/bin/collie-debug"
   install -Dm755 bin/collie-debug-idle "$pkgdir/usr/bin/collie-debug-idle"
 }

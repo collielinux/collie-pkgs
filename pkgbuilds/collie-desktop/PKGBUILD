@@ -11,9 +11,9 @@
 #    collie-settings must always carry identical _tag/_commit/pkgver/sha256sums.
 pkgname='collie-desktop'
 _tag=''
-_commit='843fcca41117ad7e8e5b0f7ccb0c0b12c57c5767'
+_commit='115b4acf5b713c2f90230b194b33619148d80bab'
 pkgver=1.0.0
-pkgrel=9
+pkgrel=10
 pkgdesc='Collie desktop: Niri, the Collie shell and its commands'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -144,7 +144,7 @@ package() {
     local base
     base=$(basename "$bin")
     case "$base" in
-      collie-debug|collie-debug-idle|collie-upload-log)
+      collie-debug|collie-debug-idle)
         continue
         ;;
       collie-sudo-passwordless|collie-security-functions)

@@ -1,13 +1,13 @@
 # Maintainer: Collie
 pkgname='collie-settings-dev'
-pkgver=1.0.0.r7705.g843fcca
+pkgver=1.0.0.r7710.g115b4ac
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=843fcca41117ad7e8e5b0f7ccb0c0b12c57c5767
+_commit=115b4acf5b713c2f90230b194b33619148d80bab
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (main branch tip)'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
@@ -100,7 +100,6 @@ fi
 optdepends=(
   'collie-desktop-dev: Full Collie desktop (main branch tip)'
   'inxi: System information for collie-debug'
-  'fastfetch: System information for collie-upload-log'
 )
 optdepends_x86_64=(
   'limine: Bootloader the shipped /etc/mkinitcpio.conf.d/ and /etc/limine-entry-tool.d/ drop-ins are for'
@@ -527,7 +526,6 @@ EOF
 
   # Support binaries needed before the full collie package is installed
   # (used by ISO/recovery flows).
-  install -Dm755 bin/collie-upload-log "$pkgdir/usr/bin/collie-upload-log"
-  install -Dm755 bin/collie-debug      "$pkgdir/usr/bin/collie-debug"
+  install -Dm755 bin/collie-debug "$pkgdir/usr/bin/collie-debug"
   install -Dm755 bin/collie-debug-idle "$pkgdir/usr/bin/collie-debug-idle"
 }
