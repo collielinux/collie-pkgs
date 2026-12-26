@@ -1,0 +1,51 @@
+# Maintainer: Collie <https://github.com/collielinux>
+
+# The Snapdragon laptops get no device tree from their firmware, so the boot
+# image carries one for each and systemd-stub picks by the hardware IDs. Both
+# ship apart from linux-collie, which depends on this package: a new laptop's
+# tree or IDs then need no kernel build. hwids/ comes from Omarchy's
+# linux-omarchy-dtbs package (GPL-2.0-only).
+
+# The linux-collie-aarch64 release whose headers hold the trees' sources.
+_kernel=7.3.8-37
+pkgname=linux-collie-dtbs
+pkgver=${_kernel/-/.}
+pkgrel=1
+pkgdesc='Device trees and hardware IDs for the Snapdragon laptops on linux-collie'
+arch=('aarch64')
+url='https://github.com/collielinux/collie-pkgs'
+license=('GPL-2.0-only')
+makedepends=('dtc' 'jq')
+options=('!strip')
+_headers=linux-collie-headers-$_kernel-aarch64.pkg.tar.zst
+source=("$url/releases/download/linux-collie-aarch64-$_kernel/$_headers")
+sha256sums=('e5ba953dd64721c2c4832bbc44d3962bdbd66754b73023848e622dff512a1592')
+
+build() {
+  local build=("$srcdir"/usr/lib/modules/*/build)
+  local prefixes=$build/scripts/dtc/include-prefixes
+  local dts name out=$srcdir/dtbs
+  mkdir -p "$out"
+  for dts in "$build"/arch/arm64/boot/dts/qcom/*.dts; do
+    name=$(basename "$dts" .dts)
+    gcc -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I "$prefixes" -o "$out/$name.tmp" "$dts"
+    dtc -q -O dtb -b 0 -i "${dts%/*}" -i "$prefixes" -o "$out/$name.dtb" "$out/$name.tmp"
+    rm "$out/$name.tmp"
+  done
+}
+
+package() {
+  local dtb ids compatible root=$srcdir/dtbs
+  install -Dm644 -t "$pkgdir/boot/dtbs/linux-collie/qcom" "$root"/*.dtb
+
+  # IDs whose laptop has no tree here would match nothing.
+  for dtb in "$root"/*.dtb; do
+    fdtget -t s "$dtb" / compatible | cut -d' ' -f1
+  done | sort -u >"$srcdir/compatibles"
+  for ids in "$startdir"/hwids/*.json; do
+    compatible=$(jq -r .compatible "$ids")
+    if grep -qxF "$compatible" "$srcdir/compatibles"; then
+      install -Dm644 -t "$pkgdir/usr/lib/systemd/boot/hwids/aa64/linux-collie" "$ids"
+    fi
+  done
+}
