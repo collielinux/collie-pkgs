@@ -58,7 +58,9 @@ jobs:
             -e SIGNING_KEYID \
             -v "$PWD:/src" -w /src \
             "${{ matrix.image }}" bash -euo pipefail -c '
-              pacman -Syy --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
+              # A full upgrade: the pinned image is older than the mirrors, and
+              # installing one new package over old ones can break the rest.
+              pacman -Syyu --disable-sandbox --noconfirm --needed base-devel git pacman-contrib
 
               useradd -m -s /bin/bash builder
               mkdir -p /repo/pkgbuilds /repo/out /repo/gnupg
