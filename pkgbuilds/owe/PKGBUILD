@@ -12,6 +12,7 @@ license=('MIT')
 depends=('mpv' 'ffmpeg' 'wayland' 'libglvnd' 'libepoxy' 'systemd-libs' 'socat')
 makedepends=('meson' 'ninja' 'gcc' 'pkgconf' 'wayland-protocols')
 checkdepends=('python')
+options=('!debug')
 optdepends=('intel-media-driver: VAAPI hardware decode on Intel GPUs'
             'libva-mesa-driver: VAAPI hardware decode on AMD GPUs')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/omacom/owe/archive/refs/tags/v$pkgver.tar.gz"
