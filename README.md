@@ -545,6 +545,11 @@ prefixes remain unchanged so existing PRs keep receiving updates. The separate
 - **A package with no upstream declaration or hook gets no upstream updates.** That
   includes the kernels (`linux-omarchy*`, `linux-aurora`): bump
   them by PR.
+- **`linux-collie` is generated, not edited.** `bin/update-linux-collie <omarchy-pkgs checkout>`
+  rewrites the recipe from Omarchy's current kernel. Pushing the result to `master`
+  makes `linux-collie.yml` compile it (hours), keep it as a `linux-collie-<version>`
+  release and start `publish-repo.yml`, which copies the newest such release into
+  the x86_64 repository.
 - `sync-upstream.yml` reports each completed run to Basecamp when
   `BASECAMP_CHATBOT_URL` is set, identifying the hourly or six-hourly group.
   Individual package update and PR check

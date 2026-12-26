@@ -1,0 +1,103 @@
+name: Build linux-collie
+
+# Compiles Collie's x86_64 kernel (pkgbuilds/linux-collie) and keeps the signed
+# packages in a release named after the version. publish-repo.yml copies the
+# newest of those releases into the package repository, so the kernel compiles
+# once per version rather than on every publish.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, "agent/**"]
+    paths:
+      - "pkgbuilds/linux-collie/**"
+      - ".github/workflows/linux-collie.yml"
+
+concurrency:
+  group: linux-collie-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(CARCH=x86_64 bash -c 'source pkgbuilds/linux-collie/PKGBUILD; echo "linux-collie-$pkgver-$pkgrel"')
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          # A published version never changes: a different build needs a new pkgrel.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already built"
+            echo "build=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "build=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Make room for the build tree
+        if: steps.version.outputs.build == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/share/swift
+          df -h /
+
+      # No signing key in this step: it runs the kernel's and NVIDIA's own
+      # build scripts.
+      - name: Build
+        if: steps.version.outputs.build == 'true'
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD:/src" ghcr.io/archlinux/archlinux:latest bash -euo pipefail -c '
+            pacman -Syyu --disable-sandbox --noconfirm --needed base-devel
+            useradd -m builder
+            cp -a /src/pkgbuilds/linux-collie /home/builder/linux-collie
+            chown -R builder:builder /home/builder/linux-collie
+            cd /home/builder/linux-collie
+            mapfile -t makedeps < <(CARCH=x86_64; source ./PKGBUILD; printf "%s\n" "${makedepends[@]}")
+            pacman -S --disable-sandbox --needed --noconfirm "${makedeps[@]}"
+            # Every checksum and signature is checked, against the keys the
+            # recipe carries.
+            su builder -c "gpg --batch --import keys/pgp/*.asc && makepkg --noconfirm --nodeps"
+            cp ./*.pkg.tar.zst /src/out/
+          '
+
+      - name: Sign
+        if: steps.version.outputs.build == 'true'
+        env:
+          COLLIE_GPG_PRIVATE_KEY: ${{ secrets.COLLIE_GPG_PRIVATE_KEY }}
+          SIGNING_KEYID: 9F3E21B3409AD8BE7F052F40880D5BEFD2163444
+        run: |
+          set -euo pipefail
+          sudo chown -R "$USER" out
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$COLLIE_GPG_PRIVATE_KEY" | gpg --batch --import
+          for package in out/*.pkg.tar.zst; do
+            gpg --batch --yes --pinentry-mode loopback --local-user "$SIGNING_KEYID" --detach-sign --no-armor "$package"
+          done
+          rm -rf "$GNUPGHOME"
+          ls -l out
+
+      - name: Keep it as a release
+        if: steps.version.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" out/*.pkg.tar.zst out/*.sig --prerelease --target "$GITHUB_SHA" \
+            --title "$TAG" --notes "Kernel build that publish-repo.yml copies into the package repository."
+
+      - name: Publish it
+        if: steps.version.outputs.build == 'true' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-repo.yml --ref master

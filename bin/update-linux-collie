@@ -1,0 +1,195 @@
+#!/usr/bin/python3 -I
+"""Regenerate pkgbuilds/linux-collie from an omarchy-pkgs checkout.
+
+Usage: bin/update-linux-collie <omarchy-pkgs checkout>
+
+linux-collie is Omarchy's x86_64 kernel recipe (linux-omarchy) with Collie's
+name and without Omarchy's module-signing certificate, so nothing Omarchy
+signs is trusted by it. The NVIDIA modules, which Omarchy builds in a second
+recipe and signs at publish time with that certificate, build here instead and
+are signed with the key each kernel build generates and throws away.
+
+The recipe is never edited by hand: a kernel update is this script plus a
+review of the diff. It stops on anything in the upstream recipes it does not
+recognise, rather than write a recipe that quietly lost a piece.
+"""
+
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TARGET = ROOT / "pkgbuilds/linux-collie"
+
+NVIDIA_BUILD = """
+  # Against this tree, which holds the Module.symvers the modules link to.
+  # Without makepkg's flags: NVIDIA's Makefiles hand LDFLAGS to ld itself,
+  # which rejects -Wl, options, and the kernel build sets its own.
+  local ksrc="$PWD"
+  cd "$srcdir/$_nvidia"
+  env -u CFLAGS -u CXXFLAGS -u LDFLAGS \\
+    make SYSSRC="$ksrc" SYSOUT="$ksrc" IGNORE_PREEMPT_RT_PRESENCE=1 modules
+}
+
+_package() {
+"""
+
+NVIDIA_PREPARE = """prepare() {
+  cd "$srcdir/$_nvidia"
+  # As nvidia-open-dkms does, for reproducible builds.
+  sed -i "s/^  HOSTNAME.*/  HOSTNAME = echo archlinux/" utils.mk
+  sed -i "s/^WHOAMI.*/WHOAMI = echo archlinux-builder/" utils.mk
+  sed -i "s/^DATE.*/DATE = date -r version.mk/" utils.mk
+  local src
+  for src in "${source[@]##*/}"; do
+    [[ $src = nvidia-*.patch ]] || continue
+    echo "Applying NVIDIA patch $src..."
+    patch --batch --fuzz=0 -p1 < "$srcdir/$src"
+  done
+
+  cd "$srcdir/$_srcname"
+"""
+
+NVIDIA_PACKAGE = """
+_package-nvidia-open() {
+  pkgdesc="NVIDIA open kernel modules for the $pkgdesc kernel"
+  license=('MIT AND GPL-2.0-only')
+  # Modules load only into the exact kernel they were built against.
+  depends=(
+    "$pkgbase=$pkgver-$pkgrel"
+    "nvidia-utils=$_nvidiaver"
+  )
+  provides=(
+    NVIDIA-MODULE
+    nvidia-open
+  )
+  conflicts=(nvidia-open-dkms)
+
+  local ksrc="$srcdir/$_srcname"
+  local dest="$pkgdir/usr/lib/modules/$(<"$ksrc/version")/extramodules"
+
+  echo "Installing NVIDIA modules..."
+  install -Dm644 -t "$dest" "$srcdir/$_nvidia"/kernel-open/*.ko
+  # Stripped before signing, which appends the signature, and signed with the
+  # key this build generated and signed the kernel's own modules with, which
+  # the kernel trusts and which is gone once the build ends.
+  local ko
+  for ko in "$dest"/*.ko; do
+    strip --strip-debug "$ko"
+    "$ksrc/scripts/sign-file" sha512 "$ksrc/certs/signing_key.pem" "$ksrc/certs/signing_key.x509" "$ko"
+    zstd -19 --rm -q "$ko"
+  done
+
+  install -Dm644 "$srcdir/$_nvidia/COPYING" "$pkgdir/usr/share/licenses/$pkgbase-nvidia-open/LICENSE"
+}
+
+pkgname=(
+  "$pkgbase"
+  "$pkgbase-headers"
+  "$pkgbase-nvidia-open"
+)
+"""
+
+
+def replace(text, old, new):
+    count = text.count(old)
+    if count != 1:
+        sys.exit(f"upstream recipe changed: expected one {old.strip().splitlines()[0]!r}, found {count}")
+    return text.replace(old, new)
+
+
+def substitute(text, pattern, new):
+    text, count = re.subn(pattern, lambda _: new, text, flags=re.M | re.S)
+    if count != 1:
+        sys.exit(f"upstream recipe changed: expected one match of {pattern!r}, found {count}")
+    return text
+
+
+def array(recipe, name):
+    """A recipe's array as makepkg sees it, brace expansion and all."""
+    script = f'CARCH=x86_64; source ./PKGBUILD; printf "%s\\n" "${{{name}[@]}}"'
+    return subprocess.run(["bash", "-c", script], cwd=recipe, check=True, capture_output=True, text=True).stdout.splitlines()
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(__doc__.strip())
+    upstream = Path(sys.argv[1]).resolve() / "pkgbuilds"
+    kernel = upstream / "linux-omarchy"
+    modules = upstream / "linux-omarchy-modules"
+
+    text = (kernel / "PKGBUILD").read_text()
+    config = (kernel / "config.x86_64").read_text()
+    config = replace(config, 'CONFIG_DEFAULT_HOSTNAME="omarchy"', 'CONFIG_DEFAULT_HOSTNAME="collie"')
+    config = replace(config, 'CONFIG_SYSTEM_TRUSTED_KEYS="certs/omarchy-modules.pem"', 'CONFIG_SYSTEM_TRUSTED_KEYS=""')
+
+    module_sources = array(modules, "source")
+    module_sums = array(modules, "b2sums")
+    nvidia_version = array(modules, "_nvidiaver")[0]
+    tarball = f"NVIDIA-kernel-module-source-{nvidia_version}.tar.xz"
+    nvidia = [
+        (Path(source).name, digest)
+        for source, digest in zip(module_sources, module_sums, strict=True)
+        if Path(source).name == tarball or re.fullmatch(r"nvidia-.*\.patch", source)
+    ]
+    if nvidia[0][0] != tarball:
+        sys.exit(f"upstream recipe changed: no {tarball} in linux-omarchy-modules")
+    patches = [name for name, _ in nvidia[1:]]
+
+    text = replace(
+        text,
+        "# Maintainer: The Omarchy Authors\n# Adopted from the Arch Linux linux package.\n",
+        "# Maintainer: Collie\n"
+        "# Written by bin/update-linux-collie from Omarchy's linux-omarchy recipe, which\n"
+        "# was adopted from the Arch Linux linux package. Change the script, not this file.\n",
+    )
+    text = replace(text, "pkgbase=linux-omarchy\n", "pkgbase=linux-collie\n")
+    text = substitute(text, r"^epoch=\d+$", f"# In step with nvidia-utils and lib32-nvidia-utils.\n_nvidiaver={nvidia_version}\n_nvidia=NVIDIA-kernel-module-source-$_nvidiaver")
+    text = replace(text, "pkgdesc='Omarchy Linux (", "pkgdesc='Collie Linux (")
+    text = replace(text, "url='https://omarchy.org'", "url='https://github.com/collielinux/collie-pkgs'")
+    text = replace(text, "KBUILD_BUILD_HOST=omarchy", "KBUILD_BUILD_HOST=collie")
+    text = replace(text, "  cp ../omarchy-modules.pem certs/omarchy-modules.pem\n", "")
+
+    extra = ["  # NVIDIA's open kernel modules, built against this kernel for $pkgbase-nvidia-open.",
+             "  https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/${_nvidia}.tar.xz",
+             *(f"  {name}" for name in patches)]
+    text = replace(text, ")\nsource_x86_64=(config.x86_64 omarchy-modules.pem)\n", "\n".join(extra) + "\n)\nsource_x86_64=(config.x86_64)\n")
+    sums = "".join(f"\n        '{digest}'" for _, digest in nvidia)
+    text = substitute(text, r"\)\s*b2sums_x86_64=\([^)]*\)", f"{sums})\nb2sums_x86_64=('{hashlib.blake2b(config.encode()).hexdigest()}')")
+    # A second checksum of what b2sums already covers.
+    text = substitute(text, r"^(#[^\n]*sha256sums\.asc\n)?sha256sums=\([^)]*\)\n", "")
+    text = replace(text, "\n\n\nexport KBUILD_BUILD_HOST", "\n\nexport KBUILD_BUILD_HOST")
+
+    text = replace(text, "prepare() {\n  cd $_srcname\n", NVIDIA_PREPARE)
+    text = replace(text, "  local src\n  for src in \"${source[@]}\"; do\n", "  for src in \"${source[@]}\"; do\n")
+    text = replace(text, "    [[ $src = *.patch ]] || continue\n", "    [[ $src = *.patch && $src != nvidia-* ]] || continue\n")
+    text = replace(text, "\n}\n\n_package() {\n", NVIDIA_BUILD)
+    text = replace(text, '\npkgname=(\n  "$pkgbase"\n  "$pkgbase-headers"\n)\n', NVIDIA_PACKAGE)
+
+    if TARGET.exists():
+        shutil.rmtree(TARGET)
+    TARGET.mkdir()
+    (TARGET / ".omarchy").mkdir()
+    shutil.copy(kernel / ".omarchy/package.json", TARGET / ".omarchy/package.json")
+    shutil.copytree(kernel / "keys", TARGET / "keys")
+    for source in array(kernel, "source"):
+        if "://" not in source:
+            shutil.copy(kernel / source, TARGET / source)
+    for name in patches:
+        shutil.copy(modules / name, TARGET / name)
+    (TARGET / "config.x86_64").write_text(config)
+    (TARGET / "PKGBUILD").write_text(text)
+
+    leftover = [line for line in text.splitlines() if "omarchy" in line.lower() and not line.startswith("#")]
+    if leftover:
+        sys.exit("still names Omarchy: " + "; ".join(leftover))
+    for name, digest in zip(array(TARGET, "source"), array(TARGET, "b2sums"), strict=True):
+        if digest != "SKIP" and "://" not in name and hashlib.blake2b((TARGET / name).read_bytes()).hexdigest() != digest:
+            sys.exit(f"{name} does not match its checksum")
+    print(f"linux-collie {array(TARGET, 'pkgver')[0]}-{array(TARGET, 'pkgrel')[0]} with NVIDIA {nvidia_version}")
+
+
+main()

@@ -9,6 +9,9 @@ name: Publish package repo
 #   repo-$arch.tar.gz -> collie.db{,.sig}, collie.db.tar.gz{,.sig},
 #                        collie.files{,.sig}, collie.files.tar.gz{,.sig},
 #                        *.pkg.tar.zst{,.sig} (aarch64 may emit .pkg.tar.xz)
+#
+# linux-collie takes hours to compile, so linux-collie.yml builds it on its own
+# and this workflow puts the newest finished kernel release into the x86_64 repo.
 
 on:
   workflow_dispatch:
@@ -46,6 +49,21 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Fetch the newest linux-collie build
+        if: matrix.arch == 'x86_64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release list --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("linux-collie-"))] | max_by(.createdAt).tagName // empty')
+          if [[ -z $tag ]]; then
+            echo "No linux-collie release to publish; run linux-collie.yml first" >&2
+            exit 1
+          fi
+          echo "Publishing $tag"
+          gh release download "$tag" --dir kernel --pattern '*.pkg.tar.zst*'
 
       - name: Build packages and repo database (${{ matrix.arch }})
         env:
@@ -113,6 +131,19 @@ jobs:
                 echo "Expected $expected packages in /repo/out, found ${#built[@]}:" >&2
                 printf "  %s\n" "${built[@]}" >&2
                 exit 1
+              fi
+
+              # The prebuilt kernel, only as linux-collie.yml signed it.
+              if [[ ${{ matrix.arch }} == x86_64 ]]; then
+                for name in linux-collie linux-collie-headers linux-collie-nvidia-open; do
+                  found=(/src/kernel/$name-[0-9]*.pkg.tar.zst)
+                  if (( ${#found[@]} != 1 )); then
+                    echo "Expected one $name package in the kernel release, found ${#found[@]}" >&2
+                    exit 1
+                  fi
+                  GNUPGHOME=/repo/gnupg gpg --batch --verify "${found[0]}.sig" "${found[0]}"
+                  cp "${found[0]}" /repo/out/
+                done
               fi
 
               cd /repo/out
