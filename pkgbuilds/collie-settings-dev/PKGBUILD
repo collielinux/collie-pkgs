@@ -1,13 +1,13 @@
 # Maintainer: Collie
 pkgname='collie-settings-dev'
-pkgver=1.0.0.r7680.g7f7e54b
+pkgver=1.0.0.r7696.g1c09ff2
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every main tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=7f7e54be46985c6da352e9a888b2c92ea964c47f
+_commit=1c09ff2c072dc6c3c1433c3e8564f14be3869a1b
 pkgdesc='Collie user defaults, /etc/skel content, fonts, plymouth theme, and support helpers (main branch tip)'
 # Arch-specific because the shipped /etc tree is not the same on every
 # architecture for older sources: their zram and oomd drop-ins belong to the
