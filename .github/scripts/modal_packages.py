@@ -62,26 +62,35 @@ def keep(partial, recipe):
     partial.rename(built / recipe)
 
 
-def from_volume(volume, recipe, key, partial):
-    try:
-        entries = volume.listdir(key)
-    except (FileNotFoundError, modal.exception.NotFoundError):
-        return False
-    for entry in entries:
-        with (partial / pathlib.PurePosixPath(entry.path).name).open("wb") as file:
-            for piece in volume.read_file(entry.path):
+def listing_of(volume):
+    """Every kept package as ARCH/RECIPE/HASH/FILE. Asked once: Modal limits how
+    often a volume may be listed, and a question per recipe is over that."""
+    for wait in (5, 15, 30, 0):
+        try:
+            entries = volume.listdir("/", recursive=True)
+            return [path for entry in entries if (path := entry.path.strip("/")).count("/") == 3]
+        except Exception as error:
+            print(f"Cannot list the kept packages: {error!r}", flush=True)
+            time.sleep(wait)
+    return []
+
+
+def from_volume(volume, kept, key, partial):
+    paths = [path for path in kept if path.startswith(f"{key}/")]
+    for path in paths:
+        with (partial / pathlib.PurePosixPath(path).name).open("wb") as file:
+            for piece in volume.read_file(path):
                 file.write(piece)
-    return bool(entries)
+    return bool(paths)
 
 
-def to_volume(volume, recipe, key, partial):
+def to_volume(volume, kept, recipe, key, partial):
     with volume.batch_upload(force=True) as batch:
         for package in partial.iterdir():
             batch.put_file(package, f"/{key}/{package.name}")
     # Only the newest recipe is ever asked for.
-    for entry in volume.listdir(f"{arch}/{recipe}"):
-        if entry.path.strip("/") != key:
-            volume.remove_file(entry.path, recursive=True)
+    for old in {path.rpartition("/")[0] for path in kept if path.startswith(f"{arch}/{recipe}/")} - {key}:
+        volume.remove_file(old, recursive=True)
 
 
 def on_machine(app, image, recipe, partial, log):
@@ -103,18 +112,18 @@ def on_machine(app, image, recipe, partial, log):
         sandbox.terminate()
 
 
-def make(app, image, volume, recipe, digest):
+def make(app, image, volume, kept, recipe, digest):
     started, log, how = time.monotonic(), [], "failed; GitHub builds it"
     key = f"{arch}/{recipe}/{digest}"
     partial = built / f".{recipe}"
     partial.mkdir(parents=True)
     try:
-        if from_volume(volume, recipe, key, partial):
+        if from_volume(volume, kept, key, partial):
             keep(partial, recipe)
             how = "kept from an earlier run"
         elif on_machine(app, image, recipe, partial, log):
             try:
-                to_volume(volume, recipe, key, partial)
+                to_volume(volume, kept, recipe, key, partial)
             except Exception as error:
                 log.append(f"Not kept for later runs: {error!r}\n")
             keep(partial, recipe)
@@ -149,11 +158,12 @@ def main():
         repo / ".github/scripts", "/src/.github/scripts"
     ).add_local_file(repo / "recipe-hashes.txt", "/src/recipe-hashes.txt")
     volume = modal.Volume.from_name("collie-packages", create_if_missing=True)
+    kept = listing_of(volume)
     app = modal.App("collie-packages")
     with modal.enable_output(), app.run(), concurrent.futures.ThreadPoolExecutor(MACHINES) as pool:
         # The first machine makes the image, which the others then share.
         image.build(app)
-        results = list(pool.map(lambda recipe: make(app, image, volume, *recipe), recipes))
+        results = list(pool.map(lambda recipe: make(app, image, volume, kept, *recipe), recipes))
     for (recipe, _), how in zip(recipes, results):
         if how.startswith("failed"):
             print(f"::warning::{recipe} did not build on Modal for {arch}; GitHub builds it")
