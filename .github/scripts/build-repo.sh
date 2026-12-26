@@ -64,9 +64,11 @@ record() {
 }
 
 build() {
-  local recipe=$1 fields packages needed files flags=(--noconfirm --nodeps -f --skippgpcheck)
-  cp -a "/src/pkgbuilds/$recipe" "/build/$recipe"
-  chown -R builder:builder "/build/$recipe"
+  local recipe=$1 dir fields packages needed files flags=(--noconfirm --nodeps -f --skippgpcheck)
+  # A directory per attempt. They go when the container does.
+  dir=$(mktemp -d "/build/$recipe.XXXXXX")
+  cp -a "/src/pkgbuilds/$recipe/." "$dir/"
+  chown -R builder:builder "$dir"
   # depends too: collie-nvim needs neovim at build time and it lives in depends,
   # not makedepends. The recipes that only copy files, or whose dependencies are
   # not in the repositories this container has, need makedepends alone.
@@ -74,14 +76,15 @@ build() {
     collie-desktop* | collie-settings* | *-bin | ttf-* | ufw-docker | yaru-icon-theme) fields="makedepends" ;;
     # Their recipes run the packages' own tests, which need these.
     collie-mac*) fields="makedepends|checkdepends" ;;
-    owe) fields="makedepends|checkdepends|depends" ;;
+    # power-profiles-daemon's meson setup asks for its test tools.
+    collie-power-profiles-daemon | owe) fields="makedepends|checkdepends|depends" ;;
     *) fields="makedepends|depends" ;;
   esac
   if [[ " ${collie[*]} collie-mac collie-mac-boot " == *" $recipe "* ]]; then
     flags+=(--skipchecksums)
   fi
   local srcinfo
-  srcinfo=$(cd "/build/$recipe" && su builder -c "makepkg --printsrcinfo") || return 1
+  srcinfo=$(cd "$dir" && su builder -c "makepkg --printsrcinfo") || return 1
   packages=$(grep -c '^pkgname = ' <<<"$srcinfo")
   mapfile -t needed < <(sed -nE "s/^\s*($fields)(_$ARCH)? = //p" <<<"$srcinfo" | sed 's/[<>=].*//' | sort -u)
   if (( ${#needed[@]} > 0 )); then
@@ -91,15 +94,14 @@ build() {
     # Their test suites want a desktop, a display or hardware.
     collie-power-profiles-daemon | limine-* | yaru-icon-theme) flags+=(--nocheck) ;;
   esac
-  (cd "/build/$recipe" && su builder -c "HOME=/home/builder makepkg ${flags[*]}") || return 1
-  files=("/build/$recipe"/*.pkg.tar.zst "/build/$recipe"/*.pkg.tar.xz)
+  (cd "$dir" && su builder -c "HOME=/home/builder makepkg ${flags[*]}") || return 1
+  files=("$dir"/*.pkg.tar.zst "$dir"/*.pkg.tar.xz)
   if (( ${#files[@]} != packages )); then
     echo "Expected $packages packages from $recipe, found ${#files[@]}" >&2
     return 1
   fi
   mv "${files[@]}" "$out/"
   record "$recipe" "${files[@]##*/}"
-  rm -rf "/build/$recipe"
 }
 
 failed=()
@@ -108,7 +110,8 @@ for recipe in "${recipes[@]}"; do
     echo "=== $recipe is unchanged"
   else
     echo "::group::Building $recipe"
-    build "$recipe" || failed+=("$recipe")
+    # Once more after a pause: most failures are a download server's.
+    build "$recipe" || { sleep 30; build "$recipe"; } || failed+=("$recipe")
     echo "::endgroup::"
   fi
 done
